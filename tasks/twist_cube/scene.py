@@ -14,7 +14,9 @@ FRAME = R.from_matrix(
         [0.57735027, 0.57735027, 0.57735027],
     ]
 )
-STEPS = (1, 2, 3, 2)
+# Positive layers along the local X, Y and Z axes. Negate a number to reverse.
+SCRAMBLE_A = (-3, -2, -3, 1, 1, 2, 1, -3, 1, 1, -2)
+SCRAMBLE_B = (1, 3, 3, -2, -3, 2, -3, 1, -2, 3, -2, -3)
 CORNERS = np.array(list(product([-1, 1], repeat=3)))
 
 
@@ -69,16 +71,19 @@ BRASS = (0.84, 0.639, 0.356)
 DARK = (0.235, 0.263, 0.312)
 
 
-def stickers():
-    """Scramble a solved cube, then remap its facelets into initial corner frames."""
-    start = (1, 1, 2, 2, 3, 3) + tuple(-j for j in reversed(STEPS))
-    tiles = {}
-    for v, q in zip(CORNERS, layout(start)):
-        corner = tuple(q.apply(v).round().astype(int))
-        for j in range(3):
-            d = np.abs(q.apply(np.eye(3)[j])).argmax()
-            tiles[corner, d] = COLORS[j + 3 * (v[j] < 0)]
-    return tiles
+def corners(label):
+    """Give each body a fixed local frame at its A slot, then place it in A or B."""
+    a = layout(SCRAMBLE_A)
+    b = a if label == "initial" else layout(SCRAMBLE_B)
+    slots = {}
+    for solved, initial, final in zip(CORNERS, a, b):
+        corner = tuple(initial.apply(solved).round().astype(int))
+        colors = [None] * 3
+        for j, face in enumerate(np.abs(initial.as_matrix()).argmax(axis=0)):
+            colors[face] = COLORS[j + 3 * (solved[j] < 0)]
+        slots[corner] = (final * initial.inv(), colors)
+    for v in CORNERS:
+        yield v, *slots[tuple(v)]
 
 
 def tile(v, j):
@@ -169,7 +174,6 @@ def camera(label):
 
 def setup(label: str) -> Scene:
     scene = Scene(camera(label))
-    colors = stickers()
     center = CENTER * 0.001
     core = []
     for j in range(3):
@@ -193,8 +197,7 @@ def setup(label: str) -> Scene:
         friction=0.028,
         color=ABS,
     )
-    states = layout([] if label == "initial" else STEPS)
-    for n, (v, state) in enumerate(zip(CORNERS, states)):
+    for n, (v, state, colors) in enumerate(corners(label)):
         points = np.array(list(product([2.2, 35.9], repeat=3)))[1:]
         dirs = np.array(list(product([-1, 0, 1], repeat=3)))
         dirs = dirs[dirs.any(1)]
@@ -220,6 +223,6 @@ def setup(label: str) -> Scene:
             roughness=0.29,
         )
         for j in range(3):
-            scene.visual(f"piece{n}", tile(v, j), color=colors[tuple(v), j], roughness=0.38)
+            scene.visual(f"piece{n}", tile(v, j), color=colors[j], roughness=0.38)
     pedestal(scene)
     return scene

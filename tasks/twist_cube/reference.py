@@ -25,8 +25,11 @@ FRONT = [
 
 
 def turn(path, degrees):
+    # Exchange the gripping edges for an inverse turn so the wrist has clearance.
+    start = radians(90) if degrees < 0 else 0
+
     def target(q, width=1, roll=0):
-        active = q[:5] + [q[5] - radians(roll), width]
+        active = q[:5] + [q[5] - radians(roll) - start, width]
         return active + HOME if path is LEFT else HOME + active
 
     # Dwell before closing, then keep the pads compressed while the wrist settles.
@@ -42,7 +45,19 @@ def turn(path, degrees):
 
 def actions():
     # Small overtravel compensates for the compliant wrist and pad slip.
-    yield turn(RIGHT, 91)
-    yield turn(LEFT, 91)
-    yield turn(FRONT, 90)
-    yield turn(LEFT, 96)
+    for path, degrees in (
+        (RIGHT, 91),
+        (LEFT, 91),
+        (FRONT, 90),
+        (RIGHT, -91),
+        (LEFT, -91),
+        (LEFT, -91),
+        (FRONT, -97),
+        (RIGHT, 91),
+        (LEFT, -93),
+        (FRONT, -96),
+        (RIGHT, 91),
+        (LEFT, 91),
+        (LEFT, 91),
+    ):
+        yield turn(path, degrees)
