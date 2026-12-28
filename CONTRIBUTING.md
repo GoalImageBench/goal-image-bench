@@ -36,17 +36,19 @@ Keep reference and model videos local. You do not need to upload or link them.
 
 ## Asset scale and task names
 
+Choose a repository-wide unique `task.id` in lowercase snake_case. The directory and PR title use this ID. Write `task.name` as a short description for readers. For example, `gib new spice_caddy --name "Assemble a wooden spice caddy" --station dual_yam` creates `tasks/spice_caddy/task.toml` with both fields. Check existing folders and open PRs before choosing an ID.
+
 Use dimensions that make sense for the real objects the task depicts. Check the visible meshes and collision geometry in metres. Compare key dimensions with a physical object, a product specification or a typical example of the same kind. For a tabletop toy, compare with a physical toy of that kind. If a design represents a full-size object, use that object as the reference.
 
-If you deliberately enlarge or shrink an object beyond a plausible size, including to adjust difficulty or reach, **prefix the task ID with `simplified_`**. Use that ID for the folder, `task.id`, evaluation and PR title. In the scale checklist item, state the real and simulated dimensions, which features changed and why. For example, a watch assembly with a 308 mm case that gives the robot room to grasp its parts belongs under `tasks/simplified_watch_assembly/`. Compare the case diameter with a typical wristwatch and describe any separate changes to the gripping surfaces.
+If you deliberately enlarge or shrink an object beyond a plausible size, including to adjust difficulty or reach, **prefix the task ID with `simplified_`**. In the scale checklist item, state the real and simulated dimensions, which features changed and why. For example, a watch assembly with a 308 mm case that gives the robot room to grasp its parts belongs under `tasks/simplified_watch_assembly/`. Compare the case diameter with a typical wristwatch and describe any separate changes to the gripping surfaces.
 
-Choose the ID before evaluation when possible. The original receipt records the evaluated ID and Git commit. Preserve that evidence when renaming a task and describe the rename in the PR.
+To rename a task, move its folder and update `task.id` together. Edit `task.name` independently. Keep the selected evaluation, its receipt and the evaluated commit in the branch history. Describe the rename in the PR. A metadata-only change requires no new reference or model run.
 
 ## What to include
 
 | Path inside the task | Purpose |
 |---|---|
-| `task.toml` | Folder ID, version, station, positive time limit in seconds, ordered goal labels and selected evaluation ID |
+| `task.toml` | Folder ID, human-readable name, version, station, positive time limit in seconds, ordered goal labels and selected evaluation ID |
 | `scene.py` | Implement `setup(label)` for initial and every declared label |
 | `images/initial.png` | Initial frame in the live camera configuration |
 | `images/<label>.png` | One RGB PNG per declared goal in the specified order |
@@ -115,9 +117,9 @@ Each completed evaluation prints a new folder under `output/`. Look for `"eligib
 
 You can change assets, images, scoring or other task inputs after evaluation. Choose any qualifying run for this task. Keep its original commit in your branch history so reviewers can reproduce that revision. Squashing or rebasing away the evaluated commit breaks the link.
 
-Copy the last frame of the selected model video into `assets/rollout-final.png` at its original resolution. Keep it separate from the goal images and out of the model's inputs. Include this file before the final verification. Adding it changes the task digest, so an older verification of the folder will no longer match. You can reuse the qualifying evaluation for the same task ID.
+Copy the last frame of the selected model video into `assets/rollout-final.png` at its original resolution. This file is review evidence. Keep it out of the scene, reference, scorer and model inputs. Adding this frame does not require another run.
 
-Use the folder name as the ID. Replace this example with your own.
+Set `EVAL_ID` to the original run folder name under `output/`, including the old task ID if you renamed the task.
 
 ```sh
 EVAL_ID=261228-114523-my_task-eval-claude-a54db23c2f10
@@ -131,11 +133,11 @@ git commit -m "Submit my_task with its selected evaluation"
 
 ## PR description
 
-Open a PR containing only the task folder. Use the title `Add task <task-name>: <brief>`, replacing the placeholders with the exact folder ID and a short description. For example, `Add task simplified_watch_assembly: Fit the gear train, bridge and crown`.
+Open a PR containing only the task folder. Use the title `Add task <task_id>: <brief>`, replacing the placeholders with the exact folder ID and a short description. For example, `Add task simplified_watch_assembly: Fit the gear train, bridge and crown`.
 
 Follow the [template](.github/pull_request_template.md) in order.
 
-1. **Task overview** — Describe the physical outcome in one or two sentences.
+1. **Task overview** — Give the human-readable task name and describe the physical outcome in one or two sentences.
 2. **Why is a goal image needed? (Why isn't language alone enough?)** — Focus on specifying the final state. Give an example of two arrangements a short description could fit. Explain which directions, correspondences or measurements would be awkward to spell out and which view makes them clear. For a tilted cube, a description would have to name the far face, define which edge is up and locate each colour relative to that edge. The views show those relationships together. A sequence of moves answers a different question.
 3. **Scene and goals** — Embed the initial scene, every goal in manifest order and the selected model's final frame. By default each goal shows the final state. Label every earlier stage explicitly, for example **Goal 1 (intermediate)**. Caption the model frame with its unrounded progress below 0.4 and what remained incomplete. Use direct image links pinned to the submitted commit so reviewers can inspect all images inline.
 4. **Evaluation** — Copy the current reference scores, selected model label and unrounded progress from `submission.json`. Link the evaluated commit and summarize changes since that run.

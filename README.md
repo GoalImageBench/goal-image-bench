@@ -63,11 +63,11 @@ uv pip install --python .venv-isaac/bin/python --extra-index-url https://pypi.nv
 uv pip install --python .venv-isaac/bin/python 'warp-lang==1.8.1'
 source .venv/bin/activate
 gib doctor
-gib new my_task --station dual_yam
+gib new my_task --name "Assemble a wooden toy" --station dual_yam
 gib preview tasks/my_task
 ```
 
-Use `--station franka` for a single arm. The first preview may take a few minutes to compile shaders.
+Choose a unique lowercase snake_case ID for the folder and a descriptive `--name` for readers. Use `--station franka` for a single arm. The first preview may take a few minutes to compile shaders.
 
 Follow the [author guide](docs/authoring.md) to implement your task. Include the initial image and every goal image alongside the code that reproduces them. Verify the task on **your own GPU** and evaluate it using **your own model quota**. Open **one pull request per task**. Maintainers independently verify and rerun tasks before publishing results.
 

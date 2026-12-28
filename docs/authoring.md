@@ -2,7 +2,9 @@
 
 ## Manifest and images
 
-The folder name and `task.id` must match. Identifiers use lower-case ASCII, digits and underscores, start with a letter and contain at most 64 characters. `task.version` is a numeric x.y.z string. Choose `task.station` from `franka` and `dual_yam`. Set a positive whole number of seconds in `task.time_limit_s`. The `images.goals` array holds one or more unique ordered labels. The reserved label `initial` is implicit. A preview of the blank station can have zero goals and no time limit.
+Use a unique `task.id` that matches the folder, such as `spice_caddy`. Start with a lowercase ASCII letter, use lowercase letters and digits within words and separate words with one underscore. The ID has a 64-character limit. Set `task.name` to a short, single-line title such as "Assemble a wooden spice caddy". The CLI suggests a title from the ID when you omit `--name`.
+
+Goal labels start with a lowercase ASCII letter and allow lowercase letters, digits and underscores up to 64 characters. `task.version` is a numeric x.y.z string. Choose `task.station` from `franka` and `dual_yam`. Set a positive whole number of seconds in `task.time_limit_s`. The `images.goals` array holds one or more unique ordered labels. The reserved label `initial` is implicit. A preview of the blank station can have zero goals and no time limit.
 
 Commit your inputs before [model evaluation](../CONTRIBUTING.md#model-evaluation). The submission command sets `submission.evaluation` in the manifest. This field selects a run by folder name and has no effect on the scene or score.
 

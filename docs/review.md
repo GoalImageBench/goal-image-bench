@@ -2,7 +2,7 @@
 
 ## Pull requests
 
-The task workflow checks one changed task directory using the base revision of the validator. It reads metadata, image structure and the submission evidence index. The job does not import task Python, run a model, install task-specific dependencies or provision a GPU.
+The task workflow checks one changed task directory using the base revision of the validator. It checks the new task ID against the base tree, verifies the PR title and reads the manifest, image structure and submission evidence index. Confirm that `task.name` describes the task and that no open contribution claims the same ID. The job does not import task Python, run a model, install task-specific dependencies or provision a GPU.
 
 1. Review the [14 checklist items](../CONTRIBUTING.md#checklist-before-submission). Check the standard initial and raw camera views, ordered goals, intermediate labels and selected model's terminal frame against the score trajectories. Identify what would be hard to specify about the final state in words. Compare key visual and collision dimensions with real objects. A task scaled outside that range needs the `simplified_` prefix and an explanation.
 2. Inspect the contributor's scene, reference, scorer and any simulator patch. Check hulls against visible geometry, contacts and friction, rigid part connectivity, gravity after release, collision shortcuts, equivalent solutions, partial credit, score reversibility and misleading wrong states. Require a reason for every physics change. Compare patched and unpatched behavior under fixed actions and with the flexible objects removed.

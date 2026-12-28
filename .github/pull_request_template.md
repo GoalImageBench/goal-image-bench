@@ -1,10 +1,11 @@
-<!-- Title format: Add task <task-name>: <brief>
-Use the exact folder ID, including simplified_ when required.
+<!-- Title format: Add task <task_id>: <brief>
+Use the exact, unique, lowercase snake_case folder ID, including simplified_ when required.
 Replace the prompts below and keep videos, private traces and raw run files local. -->
 
 ## Task overview
 
-<!-- Describe the physical goal in one or two sentences. Link the reference actions, scorer and submission.json at the PR head commit. -->
+<!-- Give the human-readable task.name and describe the physical goal in one or two sentences.
+Link the reference actions, scorer and submission.json at the PR head commit. -->
 
 ## Why is a goal image needed? (Why isn't language alone enough?)
 

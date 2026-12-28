@@ -1,5 +1,6 @@
 """Synthetic records exercise the eligibility boundary without using any online model."""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,7 @@ from PIL import Image
 from simple_rua.recording.decisions import FORMAT
 
 from gib.agents import ASTRA, OPUS, Session
-from gib.registry import create, load, select, write_json
+from gib.registry import REVIEW_FRAME, create, load, select, write_json
 from gib.registry.branch import digest
 from gib.registry.evidence import evaluation, identity, read, run_key, submission, validate_live
 from gib.registry.history import snapshot
@@ -116,6 +117,11 @@ class Admission(unittest.TestCase):
         self.task = load(self.task.path)
         return submission(receipt, self.verification, self.entry)
 
+    def review_frame(self, folder):
+        file = folder / REVIEW_FRAME
+        file.parent.mkdir()
+        Image.new("RGB", (960, 720)).save(file)
+
     def cli(self, *args):
         return subprocess.check_output(
             [sys.executable, "-IB", "-m", "gib.cli", *args], cwd=self.root.parent, text=True
@@ -150,6 +156,111 @@ class Admission(unittest.TestCase):
         (self.task.path / "score.py").write_text("changed")
         with self.assertRaises(ValueError):
             check_packet(self.task)
+
+    def test_rename_preserves_receipt_and_checks_current_inputs(self):
+        packet = self.packet()
+        write_json(self.task.path / "submission.json", packet)
+        old_digest = self.task.digest()
+        path = self.task.path.rename(self.root / "simplified_unit_case")
+        cfg = path / "task.toml"
+        cfg.write_text(cfg.read_text().replace("unit_case", path.name).replace("Unit case", "Fit a gear"))
+        self.task = load(path)
+        self.review_frame(path)
+        self.commit()
+        self.assertEqual(self.task.digest(), old_digest)
+        row = check_packet(self.task)
+        self.assertEqual((row["task"], row["name"]), (path.name, "Fit a gear"))
+        self.assertEqual(freeze(self.root)["tasks"], [row])
+        self.assertEqual(read(path / "submission.json"), packet)
+        for file in ("score.py", "scene.py", "reference.py", "assets/part.bin"):
+            p = path / file
+            old = p.read_bytes() if p.exists() else None
+            p.write_text("modified")
+            with self.subTest(file=file), self.assertRaisesRegex(ValueError, "task_sha256"):
+                check_packet(self.task)
+            if old is None:
+                p.unlink()
+            else:
+                p.write_bytes(old)
+        for folder in ("../unit_case", "missing", path.name, None):
+            receipt = dict(packet["evaluation"], task=folder)
+            receipt["run_key"] = run_key(receipt)
+            with self.subTest(folder=folder), self.assertRaises(ValueError):
+                check_evaluation(self.task, receipt)
+        Image.new("RGB", (480, 360)).save(path / REVIEW_FRAME)
+        with self.assertRaisesRegex(ValueError, "resolution"):
+            check_packet(self.task)
+
+    def test_pr_task_id_is_unique_and_title_uses_it(self):
+        existing = self.sha
+        packet = self.packet()
+        (self.task.path / "README.md").write_text("Test")
+        self.review_frame(self.task.path)
+        write_json(self.task.path / "submission.json", packet)
+        self.commit()
+        script = Path(__file__).resolve().parents[1] / "scripts/check-pr.py"
+
+        def check(base, title):
+            return subprocess.run(
+                [sys.executable, "-IB", script, base, self.sha],
+                cwd=self.root.parent,
+                env=dict(os.environ, PR_TITLE=title),
+                text=True,
+                capture_output=True,
+            )
+
+        title = "Add task unit_case: Fit a gear"
+        self.assertEqual(check(self.base, title).returncode, 0)
+        self.assertIn("already exists", check(existing, title).stderr)
+        for bad in ("Add task Unit case: Fit a gear", "Add task other: Fit a gear", "Add task unit_case: "):
+            self.assertIn("PR title", check(self.base, bad).stderr)
+
+    def test_pack_renamed_task_reuses_verification(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from gib.evaluator.flow import submit
+
+        receipt = evaluation(self.run, self.entry)
+        write_json(self.run / "evaluation.json", receipt)
+        path = self.task.path.rename(self.root / "gear_train")
+        manifest = path / "task.toml"
+        manifest.write_text(
+            manifest.read_text().replace("unit_case", path.name).replace("Unit case", "Fit gears")
+        )
+        current = load(path)
+        args = SimpleNamespace(cmd="pack", run=self.run, verification=None)
+        with (
+            patch("gib.evaluator.flow.prepare") as prepare,
+            patch("gib.evaluator.flow.rescore", return_value=read(self.run / "score.json")) as rescore,
+        ):
+            submit(args, current, self.run.parent / "pack", identity(current, digest()))
+            prepare.assert_not_called()
+            rescore.assert_called_once()
+        self.assertEqual(read(path / "submission.json")["evaluation"], receipt)
+        self.assertEqual(check_packet(load(path))["task"], path.name)
+
+    def test_evaluation_before_display_names(self):
+        from gib.registry import input_file, task_digest
+
+        folder = self.task.path
+        cfg = folder / "task.toml"
+        original = cfg.read_text()
+        cfg.write_text(original.replace('name = "Unit case"\n', ""))
+        self.git("commit", "-am", "Before task.name", "-q")
+        files = [f.relative_to(folder).as_posix() for f in folder.rglob("*") if f.is_file()]
+        legacy = task_digest(filter(input_file, files), lambda f: (folder / f).read_bytes(), legacy=True)
+        receipt = evaluation(self.run, self.entry)
+        receipt.update(git_commit=self.git("rev-parse", "HEAD"), task_sha256=legacy)
+        receipt["run_key"] = run_key(receipt)
+        cfg.write_text(original.replace("unit_case", "renamed_task"))
+        task = load(folder.rename(self.root / "renamed_task"))
+        self.assertNotEqual(legacy, task.digest())
+        check_evaluation(task, receipt)
+        receipt.update(task_sha256=task.digest())
+        receipt["run_key"] = run_key(receipt)
+        with self.assertRaisesRegex(ValueError, "task_sha256"):
+            check_evaluation(task, receipt)
 
     def test_pack_freeze_and_dispatch_without_live_model(self):
         from contextlib import nullcontext
@@ -268,6 +379,7 @@ class Admission(unittest.TestCase):
         self.assertEqual(old["label"], "Opus-5.6 High x Claude Code")
         (folder / "wood.bin").write_bytes(b"updated asset")
         (folder / "README.md").write_text("A different finish")
+        self.review_frame(folder)
         cfg = folder / "task.toml"
         cfg.write_text(cfg.read_text().replace("= 100", "= 25"))
         self.commit()
