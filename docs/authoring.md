@@ -18,7 +18,7 @@ Use `from gib.sdk import Scene, Camera`. All asset positions are in metres relat
 
 | Interface | Data |
 |---|---|
-| `Scene(camera=None, solver_substeps=1)` | Default fixed station view or your external camera. Substeps may be 1, 2 or 4 per drive interval. |
+| `Scene(camera=None, solver_substeps=1)` | Keep `camera=None` for the initial layout. Goal layouts may specify an external camera. Substeps may be 1, 2 or 4 per drive interval. |
 | `Camera(eye, target, up, fx, fy, cx, cy)` | External pinhole. Supply eye and target. Up defaults to +z. Use a nonparallel up vector for a vertical view. Optional intrinsics in pixels inherit the station values. |
 | `scene.mesh(name, mesh, xyz=..., mass=...)` | A local trimesh.Trimesh, mass in kg, optional xyzw, fixed, friction, linear RGB, roughness, metallic and a list of convex collision meshes in hulls. Default collision uses one convex hull. Pass explicit pieces for concave cavities. |
 | `scene.visual(name, mesh, ...)` | Attach another visible surface in the local frame of an existing rigid body. It shares the body's motion and leaves mass, inertia and collision shapes unchanged. |
@@ -26,7 +26,9 @@ Use `from gib.sdk import Scene, Camera`. All asset positions are in metres relat
 | `scene.rope(name, nodes, radius=..., node_mass=...)` | Ordered Nx3 nodes, metres, kg per moving node, optional friction, pinned node indices and 0–255 sRGB. |
 | `scene.cloth(name, nodes, triangles, color=...)` | Nx3 nodes, zero-based triangle indices, single or per-triangle 0–255 sRGB. Material inputs include density in kg/m², mu, young, thickness, damping and radius. |
 
-Default flexible assets preserve rest edge lengths across layouts within 2%. Stationary pins stay put. The YAM frame combines a 1280×720 external view and two 640×360 wrist views below it. Franka uses its original 960×720 external observation. Only the external camera is configurable. Calibration is supplied in robot.camera for live observations and robot.goal_cameras for goals in attachment order. The sandbox camera module projects points using the live external view.
+Check the [asset scale and task name](../CONTRIBUTING.md#asset-scale-and-task-names) before recording evidence. Default flexible assets preserve rest edge lengths across layouts within 2%. Stationary pins stay put.
+
+The YAM frame combines a 1280×720 external view and two 640×360 wrist views below it. Franka uses its original 960×720 external observation. Keep all raw views at station calibration and native resolution. The agent can crop or zoom its own copies. Only goal layouts may override the external camera. Calibration is supplied in robot.camera for live observations and robot.goal_cameras for goals in attachment order. The sandbox camera module projects points using the live external view.
 
 The robot can review a goal with `observe_goal(index=2)` or `observe_goal(label="detail")`. Use one selector. Indexing starts at 1 and omitting the selector returns the first goal. Each reply includes the label, 1-based index, image path and external calibration. Attachment order is independent of the number of physical cameras in a live observation. Choose labels that make the relationship between multiple views or stages clear.
 

@@ -37,11 +37,12 @@ What can you show a robot in a picture that it still struggles to do? Start with
 | `franka` | One Franka Panda with an 80 mm Panda Hand | External view |
 | `dual_yam` | Two I2RT YAM arms | External view and two fixed wrist cameras |
 
-Both stations use **Newton** for physics and **Isaac Sim RTX** for rendering. You can set the external camera for each view and work with rigid objects, ropes and cloth. If your task needs different rope or cloth dynamics, you can include a [task-specific Newton patch](docs/architecture.md#a-task-specific-newton-patch).
+Both stations use **Newton** for physics and **Isaac Sim RTX** for rendering. Keep the station cameras fixed for the initial scene and raw observations. Goal images can use separate external views. You can work with rigid objects, ropes and cloth. If your task needs different rope or cloth dynamics, you can include a [task-specific Newton patch](docs/architecture.md#a-task-specific-newton-patch).
 
 ### What makes a good task?
 
 - **The image matters.** The goal shows a shape, arrangement or spatial relationship that would be difficult to specify precisely in words alone.
+- **The scale makes sense.** Use plausible real-world dimensions. If you enlarge or shrink objects beyond that range, [prefix the task ID with `simplified_`](CONTRIBUTING.md#asset-scale-and-task-names) and explain why.
 - **The robot can solve it.** Your reference solution scores **1.0 twice** using only public robot commands.
 - **Progress is measurable.** A reachable intermediate state earns meaningful partial credit.
 - **The task is challenging.** One validated run with **Astra-6.3 High x Codex** or **Opus-5.6 High x Claude Code** scores **below 0.4** before rounding.
