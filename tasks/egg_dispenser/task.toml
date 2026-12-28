@@ -6,3 +6,6 @@ time_limit_s = 900
 
 [images]
 goals = ["cleat", "lower_and_return", "loaded"]
+
+[submission]
+evaluation = "261228-160441-egg_dispenser-eval-codex-019b3d3f1c9a"
