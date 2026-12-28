@@ -165,6 +165,8 @@ def pedestal(scene):
 
 
 def camera(label):
+    if label == "initial":
+        return None
     if label == "reverse":
         return Camera((0, 0.39, 0.164), (0, -0.065, 0.088), fx=1370, fy=1370, cx=640, cy=360)
     if label == "front":
@@ -172,15 +174,28 @@ def camera(label):
     return Camera((0.014, -0.185, 0.59), (0, -0.065, 0.104), fx=1770, fy=1770, cx=640, cy=360)
 
 
+def retainer():
+    # A turning neck sweeps a small circle on the bearing sphere. One
+    # direction cosine always has magnitude 1/sqrt(3). Extending the caps
+    # diagonally closes the escape gaps while keeping those circles clear.
+    for sx, sy in product([-1, 1], repeat=2):
+        points = []
+        for x, y in product([0, 1], repeat=2):
+            points.append((8.10 * x, 8.10 * y, 17.34 - 2.25 * (x + y)))
+            points.append((9.65 * x, 9.65 * y, (20.55, 18.0, 15.20)[x + y]))
+        yield hull(np.array(points) * (sx, sy, 1))
+
+
 def setup(label: str) -> Scene:
     scene = Scene(camera(label))
     center = CENTER * 0.001
     core = []
+    cap = list(retainer())
     for j in range(3):
-        for a, b in ((16.5, 19), (-19, -16.5)):
-            core.append(cyl(7.5, a, b))
-            core[-1].vertices = axis(j).apply(core[-1].vertices)
-        core.append(cyl(0.72, -16.5, 16.5))
+        for sign in (-1, 1):
+            for sector in cap:
+                core.append(hull(axis(j).apply(sector.vertices) * (1000 * sign)))
+        core.append(cyl(0.78, -17.0, 17.0))
         core[-1].vertices = axis(j).apply(core[-1].vertices)
     # The fixed bottom corner is keyed to the spindle hub by a diagonal pin.
     pin = cyl(0.84, -5.5, 0)
@@ -206,9 +221,9 @@ def setup(label: str) -> Scene:
         # The octant foot fits behind the six mushroom caps. The narrow
         # diagonal neck lets it sweep between the caps on any of three axes.
         foot = np.array(list(product([1, 2, 3, 4, 6, 9, 13], repeat=3)))
-        foot = foot / np.linalg.norm(foot, axis=1)[:, None] * 16.58
-        foot = hull(np.vstack(([1.2] * 3, foot[foot.min(1) > 1.16])) * v)
-        neck = hull(np.array(list(product([9.0, 15.0], repeat=3))) * v)
+        foot = foot / np.linalg.norm(foot, axis=1)[:, None] * 16.0
+        foot = hull(np.vstack(([0.85] * 3, foot[foot.min(1) > 0.85])) * v)
+        neck = tm.creation.cylinder(0.00115, segment=np.outer([0.009, 0.013], v), sections=16)
         parts = [foot, neck, shell]
         scene.mesh(
             f"piece{n}",

@@ -1,11 +1,8 @@
 [task]
 id = "twist_cube"
-version = "0.2.0"
+version = "0.4.0"
 station = "dual_yam"
 time_limit_s = 420
 
 [images]
 goals = ["pattern", "front", "reverse"]
-
-[submission]
-evaluation = "261228-141721-twist_cube-eval-codex-ab8d42279dc8"
