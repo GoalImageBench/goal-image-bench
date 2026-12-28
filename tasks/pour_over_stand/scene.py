@@ -17,11 +17,11 @@ CAMERAS = {
 PITCH = -np.degrees(np.arctan2(11, 218))
 INITIAL = {
     "base": (0, 0, 0),
-    "post": (210, 50, 19),
-    "shelf": (-298, 0, -75 * np.sin(np.radians(PITCH)), 0, PITCH, 0),
-    "key": (203, -111, 0),
+    "post": (210, -30, 45, -90, 0, 0),
+    "shelf": (-278, -42, -75 * np.sin(np.radians(PITCH)), 0, PITCH, 90),
+    "key": (192, -128, 0, 0, 0, -90),
     "dripper": (-171, 133, 24, 0, 0, 52),
-    "server": (-103, -148, 0),
+    "server": (-103, -148, 0, 0, 0, 108),
 }
 ASSEMBLED = {
     "base": (0, 0, 0),
