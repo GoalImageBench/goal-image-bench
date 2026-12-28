@@ -6,3 +6,6 @@ time_limit_s = 420
 
 [images]
 goals = ["pattern", "front", "reverse"]
+
+[submission]
+evaluation = "261228-141721-twist_cube-eval-codex-ab8d42279dc8"
