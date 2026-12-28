@@ -1,6 +1,6 @@
 [task]
 id = "pour_over_stand"
-version = "1.2.0"
+version = "1.2.1"
 station = "dual_yam"
 time_limit_s = 900
 

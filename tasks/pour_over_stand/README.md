@@ -8,7 +8,7 @@ The 240 × 130 mm base can move. The post has a 74 mm wide foot and a 50 mm web.
 
 The reference uses four stages.
 
-1. The shelf starts upside down with the lip pointing up. The left hand grasps the broad sides, lifts the shelf and rotates it past vertical. The lip touches down first. As the hand opens, its palm guides the shelf down until the shelf tips onto its lower face.
+1. The shelf starts upside down with the lip pointing up. The left hand grasps the broad sides, lifts the shelf and rotates it past vertical. The lip touches down first. The open fingers guide the shelf down as it tips onto its lower face. Grasping near the bore keeps the wrist camera clear of the wood.
 2. The right hand lifts the side-lying post and rotates it upright in the air. It sets the foot on the table, lets go and regrasps near the top to slide the foot into the T-slot.
 3. The left hand turns the server through 108° and sets it on the brass ring while the top is accessible. It then regrasps the shelf, turns it nearly 90° clockwise, threads the hook through the upright and holds it level. The right hand turns the key a quarter turn counterclockwise and slides it in from the other side.
 4. The right hand withdraws before the left releases the shelf. The left hand grasps the fluted cone by its rolled rim and lowers it into the bore. Both hands return home.
@@ -48,7 +48,7 @@ STAGES[2].extend([
 ])
 ```
 
-* Place the server with a 41.19° spout error. The post and the glass placement earn **0.30**.
+* Place the server with a 41.18° spout error. The post and the glass placement earn **0.30**.
 
 ```python
 del STAGES[4:]
@@ -56,7 +56,7 @@ for i, (_, q) in enumerate(STAGES[3]):
     q[5] -= 0.7 * min(1, max(0, (i - 7) / 9))
 ```
 
-* Stop the key early, release both parts and add the cone. The shoulder stands 21.30 mm proud while the blade still reaches the centre plane and bears on both parts. The score is **0.85**.
+* Stop the key early, release both parts and add the cone. The shoulder stands 21.29 mm proud while the blade still reaches the centre plane and bears on both parts. The score is **0.85**.
 
 ```python
 STAGES[5][26:33] = [
