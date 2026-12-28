@@ -201,7 +201,10 @@ def stand(scene):
         p.block((60, 6, 9), (54, 47 * s, 18.5), OAK, 1.8)
         p.block((54, 6, 10), (110, 47 * s, 19), OAK, 1.8)
         p.block((28, 6, 10), (-130, 38 * s, 98), OAK, 1.6)
-    p.block((14, 72, 14), (141, 0, 21), MOSS, 2)
+    # A forward-facing cleat captures the shoe underneath the lower tray.
+    p.block((12, 38, 10), (-70, 0, 19), OAK, 1)
+    p.block((33, 38, 6), (-59.5, 0, 26), MOSS, 1)
+    p.block((12, 72, 14), (159, 0, 21), MOSS, 2)
     p.fit(scene, "stand", 0.53, (0, 0, 0), None, False, fixed=True)
 
 
@@ -237,12 +240,15 @@ def lower(scene, initial):
         for s in (-1, 1):
             a, b = x - w / 2, x + w / 2
             p.timber(prism([(a, 21), (b, 21), (b, low(b) - 6), (a, low(a) - 6)], 26 * s, 10), OAK, 0.95)
+    # A rear-facing shoe leaves an open slot for the base cleat.
+    p.block((11, 38, 24), (-30.5, 0, 29), OAK, 1)
+    p.block((31, 38, 5), (-40.5, 0, 17.5), MOSS, 1)
     # The return shoe laps over this tongue.
     p.block((42, 56, 7), (66, 0, 37.5), MOSS, 1.2)
     for s in (-1, 1):
         for x in (-122, 46):
             p.screw(x, s * 32, low(x) + 3, 2.8)
-    p.fit(scene, "lower", 0.119, (-35, 0, 43), (-95, 104, 29.1), initial, yaw=180)
+    p.fit(scene, "lower", 0.127, (-35, 0, 43), (-95, 104, 29.1), initial, yaw=180)
 
 
 def elbow(scene, initial):
@@ -275,13 +281,15 @@ def elbow(scene, initial):
     p.block((28, 78, 9), (111, 0, 18.5), MOSS, 1.5)
     p.block((40, 62, 8), (89, 0, 47), MOSS, 1.2)
     p.block((20, 62, 40), (107, 0, 43), OAK, 2)
+    # The lower jaw must pass underneath the green tongue.
+    p.block((31, 48, 7), (85.5, 0, 22.5), MOSS, 1.2)
     p.timber(rod(48, 0, 112, 5.5, 80), MOSS, 0, 1)
     for s in (-1, 1):
         p.brass.append(rod(48, 39.7 * s, 112, 7.6, 0.74))
         p.screw(48, 40.3 * s, 112, 5.4)
         for x, z in ((100, 62), (49, 28), (95, 28)):
             p.screw(x, 39.5 * s, z, 2.8)
-    p.fit(scene, "bend", 0.121, (85, 0, 83), (164, 65, 69.1), initial, yaw=-90)
+    p.fit(scene, "bend", 0.128, (85, 0, 83), (164, 65, 69.1), initial, yaw=-90)
 
 
 def upper(scene, initial):
@@ -303,8 +311,11 @@ def upper(scene, initial):
 
 def setup(label: str) -> Scene:
     initial = label == "initial"
+    loose_return = initial or label == "cleat"
     if initial:
         cam = Camera((0, -0.46, 0.66), (0, -0.044, 0.04), fx=1120, fy=1120)
+    elif label == "cleat":
+        cam = Camera((0.045, 0.456, 0.079), (0.026, -0.02, 0.046), fx=1200, fy=1200)
     elif label == "loaded":
         cam = Camera((0.093, -0.96, 0.67), (0, -0.06, 0.093), fx=2640, fy=2640)
     else:
@@ -312,7 +323,7 @@ def setup(label: str) -> Scene:
     scene = Scene(camera=cam)
     stand(scene)
     lower(scene, initial)
-    elbow(scene, initial)
+    elbow(scene, loose_return)
     upper(scene, label != "loaded")
     for i in range(3):
         x = -112 + i * 40 / np.hypot(1, GRADE) if i < 2 else -112
@@ -320,7 +331,7 @@ def setup(label: str) -> Scene:
         h = (low if i < 2 else high)(x) + 20 * np.hypot(np.hypot(1, slope), BANK)
         # Clear the left wrist camera housing when grasping beside the upright.
         pickup_x = -275 if i == 1 else -218
-        pos = (pickup_x, 43 - i * 96, 20.05) if initial or (i == 2 and label != "loaded") else (x, Y, h)
+        pos = (pickup_x, 43 - i * 96, 20.05) if loose_return or (i == 2 and label != "loaded") else (x, Y, h)
         ball = finish([(tm.creation.icosphere(subdivisions=4, radius=20), HONEY, i)])
         # Each contact piece stays under Newton's 64-vertex convex limit.
         v = tm.creation.icosphere(subdivisions=2, radius=0.02).vertices
