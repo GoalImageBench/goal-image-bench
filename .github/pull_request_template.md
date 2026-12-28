@@ -70,14 +70,16 @@ Use a separate table for each reference if their trajectories differ. -->
 
 ## Submission checklist
 
-<!-- Complete all 14 items with task-specific evidence. For the scale item, report key dimensions.
-If you used simplified_, state the original and simulated sizes and why you changed them. -->
+<!-- Complete all 15 items with task-specific evidence. For the scale item, report key dimensions.
+If you used simplified_, state the original and simulated sizes and why you changed them.
+For initial state stability, describe how objects that could tip, slide or roll are supported. -->
 
 - [ ] **Goal image necessity** — I explained above why language alone would make this goal difficult to specify.
 - [ ] **Meaningful challenge** — The robot must infer how to reach the pictured outcome through physical manipulation.
 - [ ] **Goal clarity** — The images show the relationships that determine the score. I included extra angles or intermediate views where needed.
 - [ ] **Visual fidelity** — The geometry and materials look realistic in the robot's camera views.
 - [ ] **Real-world asset scale** — I checked the assets against plausible real-world dimensions. For any enlargement or reduction outside that range, I used the `simplified_` task prefix and explained the scale change and its reason here.
+- [ ] **Initial state stability** — I verified that the starting arrangement is realistic and that every object has stable support before the robot acts.
 - [ ] **Physical realism** — I reviewed the run locally and checked that contacts, grasping and release behave plausibly.
 - [ ] **Feasibility** — The selected robot could reasonably perform the task on a real tabletop.
 - [ ] **Reference solution** — My solution scored **1.0 in two independent runs** within the deadline using only public robot actions.

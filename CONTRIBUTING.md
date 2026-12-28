@@ -4,7 +4,7 @@ Use your own RTX GPU and model quota. Submit one task per pull request. Keep all
 
 ## Checklist before submission
 
-Complete all 14 items in the [PR template](.github/pull_request_template.md). Give a short, task-specific reason or measurement for each check. The [PR description](#pr-description) includes the images and scores that support these checks.
+Complete all 15 items in the [PR template](.github/pull_request_template.md). Give a short, task-specific reason or measurement for each check. The [PR description](#pr-description) includes the images and scores that support these checks.
 
 ### Task design
 
@@ -16,6 +16,7 @@ Complete all 14 items in the [PR template](.github/pull_request_template.md). Gi
 
 - [ ] **Visual fidelity** — The geometry and materials look realistic in the robot's camera views.
 - [ ] **Real-world asset scale** — I checked the assets against plausible real-world dimensions. For any enlargement or reduction outside that range, I used the `simplified_` task prefix and explained the scale change and its reason here.
+- [ ] **Initial state stability** — I verified that the starting arrangement is realistic and that every object has stable support before the robot acts.
 - [ ] **Physical realism** — I reviewed the run locally and checked that contacts, grasping and release behave plausibly.
 - [ ] **Feasibility** — The selected robot could reasonably perform the task on a real tabletop.
 
@@ -33,6 +34,12 @@ Complete all 14 items in the [PR template](.github/pull_request_template.md). Gi
 - [ ] **Evaluated commit in branch history** — The selected evaluation's Git commit is an ancestor of the submitted revision.
 
 Keep reference and model videos local. You do not need to upload or link them.
+
+## Initial state stability
+
+Check how each object would rest in the real scene. Inspect the initial image and the actual contact surfaces, then let the scene settle under gravity with the robot idle. In the PR, describe what supports the objects most likely to tip, slide or roll.
+
+For example, a long, thin rod balanced on one end may stay upright in a perfectly still simulation. A realistic setup could lay it on the table or hold it upright in a stable rack. What matters is whether the support makes sense for the object and the setting.
 
 ## Asset scale and task names
 
@@ -142,6 +149,6 @@ Follow the [template](.github/pull_request_template.md) in order.
 3. **Scene and goals** — Embed the initial scene, every goal in manifest order and the selected model's final frame. By default each goal shows the final state. Label every earlier stage explicitly, for example **Goal 1 (intermediate)**. Caption the model frame with its unrounded progress below 0.4 and what remained incomplete. Use direct image links pinned to the submitted commit so reviewers can inspect all images inline.
 4. **Evaluation** — Copy the current reference scores, selected model label and unrounded progress from `submission.json`. Link the evaluated commit and summarize changes since that run.
 5. **Score trajectories** — Show how both references and the selected model progressed. Include the start, meaningful gains and losses, and the terminal sample with times or motion numbers and the physical state. Combine matching reference trajectories. If progress stayed flat, show what the robot attempted and why it earned no additional credit. Label scores recomputed on partial histories as offline diagnostics. Only terminal scores are official.
-6. **Submission checklist** — Complete all 14 items with evidence, including the scale comparison and any reason for simplification.
+6. **Submission checklist** — Complete all 15 items with evidence, including how the initial layout is supported, the scale comparison and any reason for simplification.
 
 Keep `output/` private, including videos, model traces, credentials and raw records. Maintainers independently verify and rerun accepted tasks.
