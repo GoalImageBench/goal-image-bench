@@ -85,3 +85,5 @@ Finally, the robot unlocked a fully packed and locked drawer and pulled it open 
 ## Provenance
 
 This is an original layout. All task meshes, artwork, hardware and material patterns are generated in `scene.py` and `workshop.py` for use and redistribution with this benchmark. The lettering uses Pillow's bundled default font at render time. The task includes no separate font files, downloaded models, textures or third-party photographs. The standard YAM station and table keep the project's upstream notices.
+
+The selected Astra High run ends at 597.772 seconds. The full frame in `assets/rollout-final.png` is included for review.
