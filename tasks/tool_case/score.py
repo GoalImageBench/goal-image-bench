@@ -35,6 +35,20 @@ def stable(frames, name):
     return True
 
 
+def retention(frames, goals, name):
+    """Measure both shoes in their guides and the thumb piece under the cabinet stop."""
+    if not stable(frames, name):
+        return 0.0
+    p, r = local(frames[-1]["poses"], name)
+    target, rot = local(goals["secured"], name)
+    shoes = [(0, -79, 0), (0, 79, 0)]
+    error = abs(p - target + r.apply(shoes) - rot.apply(shoes)).max(axis=0)
+    if error[1] > 2.5 or error[2] > 2.5:
+        return 0.0
+    # Within 5.5 mm of the secured pose the full 12 mm thumb clears the stop at x = ±126.
+    return ramp(error[0], 5.5, 19)
+
+
 def score(record, goals):
     frames = [f for f in record if f["seconds"] >= record.last["seconds"] - 0.40001]
     final = record.last
@@ -44,6 +58,7 @@ def score(record, goals):
     dx, dy, dz = abs(p - target)
     on_rails = dx <= 2.5 and dz <= 1.5 and (rot.inv() * r).magnitude() < np.deg2rad(1.4)
     closure = ramp(dy, 4, 164) if on_rails and stable(frames, "drawer") else 0.0
+    bars = {name: retention(frames, goals, name) for name in ("bar_left", "bar_right")}
     tools = {}
     # A second point checks the far end, especially important on the long try square.
     ends = {"level": (63, 0, 0), "meter": (57, 0, 0), "gauge": (34, 33, 0), "square": (126, 27, 0)}
@@ -61,7 +76,8 @@ def score(record, goals):
         near = ramp(distance, 9, 70) if resting else 0.0
         aligned = near * ramp(angle, 5, 55) * ramp(planar, 9, 38)
         seated = aligned * ramp(depth, 1.8, 8) * ramp(planar, 8, 14) * ramp(angle, 5, 13)
-        credit = 0.04 * near + 0.06 * aligned + 0.10 * seated + 0.05 * seated * closure
+        bar = bars["bar_left" if name in ("level", "square") else "bar_right"]
+        credit = 0.04 * near + 0.04 * aligned + seated * (0.08 + 0.04 * bar + 0.05 * closure)
         tools[name] = dict(
             credit=credit,
             resting=resting,
@@ -73,5 +89,6 @@ def score(record, goals):
         progress=sum(v["credit"] for v in tools.values()),
         drawer_remaining_mm=round(float(dy), 3),
         closure=closure,
+        retainers=bars,
         tools=tools,
     )

@@ -43,7 +43,7 @@ def pack(start, end, width):
     x, y, a = start
     u, v, b = end
     grip = width - 6
-    seat = 60 if v > 0 else 46
+    seat = 73 if v > 0 else 68
     return [
         *[((x, y), z, a, 85) for z in (128, 60, 33, 18, 14.4)],
         *[((x, y), z, a, grip) for z in (14.4, 57, 115)],
@@ -53,12 +53,31 @@ def pack(start, end, width):
     ]
 
 
+def slide(out):
+    """Drive both thumb pieces equally so the drawer remains centred."""
+    def sweep(side):
+        start, end = (114, 149) if out else (149, 114)
+        mid = (start + end) / 2
+        approach = [(start, 145, 32)] if out else [(start, z, 44) for z in (145, 119, 99, 86)]
+        return [
+            ((side * x, -45), z, 0, gap)
+            for x, z, gap in [
+                *approach, (start, 85, 32), (start, 59, 32), (start, 59, 11),
+                (mid, 59, 11), (end, 59, 11), (end, 59, 11),
+                (end, 59, 32), (end, 85, 32), (end, 150, 32)
+            ]
+        ]
+    return move(sweep(-1), sweep(1))
+
+
 def actions():
+    yield slide(True)
     yield move(roll(-272, 48, 113, 40, 20), roll(277, 88, -122, 46, 22))
     yield move(pack((-310, 64.5, -67), (-103, 6, -90), 40), pack((282.5, 44.5, 58), (99, 6, 90), 46))
     # The square stands on its stock. Push on the thin blade, then grip the stock.
     yield move(roll(-352, -89, -20, 110, 4, 27), roll(329, -126, 114, 66, 26))
     yield move(pack((-328, -106, -20), (-118, -74, 1.1), 32), pack((310, -84, 24), (95, -70, 0), 68))
+    yield slide(False)
     push = [
         (-190, 123),
         (-190, 53),

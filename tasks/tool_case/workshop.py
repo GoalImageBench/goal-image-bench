@@ -319,28 +319,28 @@ def liner():
 def fittings(scene):
     c, t = "cabinet", "drawer"
     # Green skiver over a walnut plinth, brass wear strips and slotted fixing heads.
-    surface(scene, c, ("baize", 0.89, 0), block(0, 150, 77.57, 316, 175, 1, 6, 0.29))
+    surface(scene, c, ("baize", 0.89, 0), block(0, 150, 103.57, 316, 175, 1, 6, 0.29))
     surface(
         scene,
         c,
         BRASS,
-        *[block(x, 150, 78.12, 1.1, 154, 0.18, 0.37, 0.08) for x in (-148, 148)],
-        *[block(0, y, 78.12, 297, 1.1, 0.18, 0.33, 0.07) for y in (73, 227)],
-        *[block(0, y, 78.12, 287, 0.48, 0.17, 0.23, 0.07) for y in (78, 222)],
-        *[block(x, 150, 78.12, 0.48, 144, 0.17, 0.23, 0.07) for x in (-143, 143)],
+        *[block(x, 150, 104.12, 1.1, 154, 0.18, 0.37, 0.08) for x in (-148, 148)],
+        *[block(0, y, 104.12, 297, 1.1, 0.18, 0.33, 0.07) for y in (73, 227)],
+        *[block(0, y, 104.12, 287, 0.48, 0.17, 0.23, 0.07) for y in (78, 222)],
+        *[block(x, 150, 104.12, 0.48, 144, 0.17, 0.23, 0.07) for x in (-143, 143)],
         *[block(x, 63, 25.55, 9, 374, 0.23, 0.7, 0.11) for x in (-167, 167)],
     )
     surface(
         scene, c, ("brushed", 0.29, 0.72), *[block(x, -42, 8, 7.3, 166, 0.14, 0.6, 0.06) for x in (-135, 135)]
     )
-    surface(scene, c, BRASS, block(0, 150, 78.36, 93, 28, 1.09, 3))
-    marking(scene, c, 0, 150, 78.96, 87, 22, "M E T R O L O G Y", "#b78445", "#2c2018", 8.6, 0.35, 0.76)
-    driver_heads(scene, c, [(-43, 150, 78.94), (43, 150, 78.94)], 1.61, GUN)
-    driver_heads(scene, c, [(x, y, 78.04) for x in (-165, 165) for y in (56, 244)], 3.28)
+    surface(scene, c, BRASS, block(0, 150, 104.36, 93, 28, 1.09, 3))
+    marking(scene, c, 0, 150, 104.96, 87, 22, "M E T R O L O G Y", "#b78445", "#2c2018", 8.6, 0.35, 0.76)
+    driver_heads(scene, c, [(-43, 150, 104.94), (43, 150, 104.94)], 1.61, GUN)
+    driver_heads(scene, c, [(x, y, 104.04) for x in (-165, 165) for y in (56, 244)], 3.28)
     driver_heads(scene, c, [(x, y, 25.68) for x in (-167, 167) for y in (-118, 29)], 2.35, GUN)
-    surface(scene, c, BRASS, block(0, 45.19, 54.6, 345, 0.72, 1.57, 0.29, 0.12))
+    surface(scene, c, BRASS, block(0, 45.19, 80.6, 345, 0.72, 1.57, 0.29, 0.12))
     # Shadow relief below the upper bead.
-    surface(scene, c, GUN, block(0, 45.17, 52.68, 345, 0.65, 0.83, 0.3, 0.19))
+    surface(scene, c, GUN, block(0, 45.17, 78.68, 345, 0.65, 0.83, 0.3, 0.19))
     surface(scene, t, ((0.043, 0.105, 0.097), 0.89, 0), block(0, -44, 15.6, 300, 158, 0.8, 0.47, 0.15))
     surface(scene, t, ("baize", 0.91, 0), liner())
     surface(scene, t, ((0.043, 0.105, 0.097), 0.89, 0), block(-41, -42, 19.9, 110, 36, 7.8, 1.1))
@@ -358,4 +358,4 @@ def fittings(scene):
     surface(scene, t, GUN, *[cyl(x, -136.65, 31, 8, 1.03, "y") for x in (-41, 41)])
     surface(scene, t, GUN, *[block(x, -156, 38.51, 0.74, 9, 0.19, 0.25, 0.09) for x in range(-28, 29, 3)])
     driver_heads(scene, t, [(x, -156, 38.55) for x in (-41, 41)], 2.7, CHROME)
-    driver_heads(scene, t, [(x, -128, 48) for x in (-144, 144)], 2.5)
+    driver_heads(scene, t, [(x, y, 58.5) for y in (-127, 37) for x in (-155, -107, 107, 155)], 1.6)

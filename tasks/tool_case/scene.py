@@ -20,20 +20,21 @@ def setup(label: str) -> Scene:
     camera = {
         "initial": Camera((0.035, -0.5, 0.8), (0, 0.01, 0.03), fx=1205, fy=1205),
         "loaded": Camera((0, -0.18, 0.68), (0, -0.043, 0.022), fx=1915, fy=1915),
+        "secured": Camera((-0.17, -0.44, 0.54), (0, -0.025, 0.036), fx=1680, fy=1680),
         "closed": Camera((0.05, -0.53, 0.37), (0, 0.035, 0.03), fx=1380, fy=1380),
     }[label]
     scene = Scene(camera)
     dy = 165 if label == "closed" else 0
     cabinet = [
         box(0, 63, 4, 350, 384, 8),
-        box(0, 150, 63, 350, 210, 30),
-        box(0, 249, 28, 350, 12, 40),
-        box(0, 224, 23, 280, 34, 30),
+        box(0, 150, 89, 350, 210, 30),
+        box(0, 249, 41, 350, 12, 66),
+        box(0, 225, 23, 280, 32, 30),
     ]
     tray = [
         box(0, -41, 12, 316, 164, 8),
         box(0, -128, 28, 316, 10, 40),
-        box(0, 38, 30, 316, 6, 28),
+        box(0, 39, 32, 316, 8, 32),
         box(0, -156, 31, 104, 12, 15),
     ]
     for sign in (-1, 1):
@@ -41,7 +42,7 @@ def setup(label: str) -> Scene:
             [
                 box(sign * 170, 63, 15, 10, 384, 14),
                 box(sign * 166.9, 63, 23, 16.2, 384, 5),
-                box(sign * 166.9, 144, 36.75, 16.2, 198, 22.5),
+                box(sign * 166.9, 144, 49.75, 16.2, 198, 48.5),
                 box(sign * 162, -127, 14, 6, 4, 12),
             ]
         )
@@ -52,6 +53,19 @@ def setup(label: str) -> Scene:
                 box(sign * 41, -141.5, 31, 12, 17, 13),
             ]
         )
+    # Each crossbar is captured in the same pair of channels on the drawer.
+    # A stop underneath the cabinet catches a raised thumb piece left outboard.
+    guides, stops = [], []
+    for sign in (-1, 1):
+        stops.append(box(sign * 142, 123, 67, 32, 156, 14))
+        for rail, end, shoulder in ((-127, -131, -125), (37, 41, 35)):
+            guides += [
+                box(sign * 131, rail, 57, 54, 12, 3),
+                box(sign * 131, end, 51.75, 54, 4, 7.5),
+                box(sign * 106, shoulder, 51.75, 4, 8, 7.5),
+                box(sign * 156.5, shoulder, 51.75, 3, 8, 7.5),
+            ]
+
     # Trim the insert from the outside edges of each recess.
     felt = [
         (-150, -144, -123, 35),
@@ -78,16 +92,18 @@ def setup(label: str) -> Scene:
         return ws.block(x, y, z, w, d, h, 1.9, 0.85)
 
     case = [timber(m) for i, m in enumerate(cabinet) if i != 1]
-    case.append(ws.block(0, 150, 62.5, 350, 210, 29, 4, 1.7))
+    case.append(ws.block(0, 150, 88.5, 350, 210, 29, 4, 1.7))
     boards = [timber(tray[i]) for i in (1, 2, 4, 7)]
     boards.append(ws.block(0, -41, 11.6, 316, 164, 7.2, 1.2))
+    cap = ws.join([timber(m) for m in guides])
+    catch = ws.join([timber(m) for m in stops])
     scene.mesh(
         "cabinet",
         ws.texture(ws.join(case), "walnut"),
         mass=3,
         xyz=(0, 0, 0),
         fixed=True,
-        hulls=bodies(cabinet),
+        hulls=bodies(cabinet + stops),
         friction=0.09,
         color=(1, 1, 1),
         roughness=0.42,
@@ -97,12 +113,35 @@ def setup(label: str) -> Scene:
         ws.texture(ws.join(boards), "walnut"),
         mass=0.52,
         xyz=(0, 0.001 * dy, 0),
-        hulls=bodies(tray),
+        hulls=bodies(tray + guides),
         friction=0.39,
         color=(1, 1, 1),
         roughness=0.37,
     )
+    scene.visual("cabinet", catch, color=ws.BRASS[0], metallic=0.81, roughness=0.38)
+    scene.visual("drawer", cap, color=ws.GUN[0], metallic=0.72, roughness=0.32)
     ws.fittings(scene)
+    for name, sign in (("bar_left", -1), ("bar_right", 1)):
+        # Leave 0.5 mm of running clearance to each stop in the photographed layouts.
+        x = 148.5 if label == "loaded" else 114.5
+        bar = box(0, 0, 0, 12, 166, 6)
+        thumb = box(0, 0, 11, 12, 20, 16)
+        pads = [box(0, 50, -6, 12, 26, 6), box(0, -25, -5, 12, 32, 4)]
+        scene.mesh(
+            name,
+            ws.join([timber(bar), timber(thumb)]),
+            hulls=bodies([bar, thumb] + pads),
+            xyz=(sign * x / 1000, (dy - 45) / 1000, 0.051),
+            mass=0.065,
+            friction=0.35,
+            color=ws.BRASS[0],
+            roughness=0.33,
+            metallic=0.85,
+        )
+        # The pad overlaps each tool so it cannot rise above the pocket lip in transport.
+        ws.surface(scene, name, ws.RUBBER, ws.block(0, 50, -6, 12, 26, 6), ws.block(0, -25, -5, 12, 32, 4))
+        ws.surface(scene, name, ws.GUN, *[ws.block(0, y, 19, 9, 1, 0.5) for y in range(-7, 8, 3)])
+
     # name, stock centre on felt, stock dimensions, mass, scattered pose
     for name, target, size, mass, (x, y, yaw, roll, pitch) in (
         ("level", (-75, 5), (126, 40, 20), 0.068, (-272, 48, 23, 90, 0)),
