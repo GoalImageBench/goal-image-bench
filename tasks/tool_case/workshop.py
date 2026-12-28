@@ -309,8 +309,7 @@ def liner():
         return round_path([(a, c), (b, c), (b, d), (a, d)], r)
 
     holes = [
-        recess(-144, -3, -21, 31, 7),
-        recess(3, 144, -24, 34, 9),
+        recess(-144, 144, -24, 34, 3),
         recess(44, 144, -109, -31, 10),
         round_path([(-144, -114), (-83, -114), (-83, -60), (27, -60), (27, -24), (-144, -24)], 4),
     ]
@@ -336,7 +335,7 @@ def liner():
     return foam
 
 
-def fittings(scene):
+def fittings(scene, floor):
     c, t = "cabinet", "drawer"
     # Green skiver over a walnut plinth, brass wear strips and slotted fixing heads.
     surface(scene, c, ("baize", 0.89, 0), block(0, 150, 103.57, 316, 175, 1, 6, 0.29))
@@ -361,7 +360,21 @@ def fittings(scene):
     surface(scene, c, BRASS, block(0, 45.19, 80.6, 345, 0.72, 1.57, 0.29, 0.12))
     # Shadow relief below the upper bead.
     surface(scene, c, GUN, block(0, 45.17, 78.68, 345, 0.65, 0.83, 0.3, 0.19))
-    surface(scene, t, ((0.043, 0.105, 0.097), 0.89, 0), block(0, -44, 15.6, 300, 158, 0.8, 0.47, 0.15))
+    surface(
+        scene,
+        t,
+        ((0.043, 0.105, 0.097), 0.89, 0),
+        *[block((a + b) / 2, (u + v) / 2, 13.5, b - a, v - u, 5, 0.28, 0.12) for a, b, u, v in floor],
+    )
+    # Brass inlay outlines the unequal locating sockets in the drawer.
+    for x, w in [(-78, 30), (78, 50)]:
+        surface(
+            scene,
+            t,
+            BRASS,
+            *[block(x, y, 16.01, w + 2, 1, 0.2) for y in (-7.5, 17.5)],
+            *[block(x + i * (w + 1) / 2, 5, 16.01, 1, 24, 0.2) for i in (-1, 1)],
+        )
     surface(scene, t, ("baize", 0.91, 0), liner())
     surface(scene, t, ((0.043, 0.105, 0.097), 0.89, 0), block(-28, -42, 19.9, 110, 36, 7.8, 1.1))
     surface(scene, t, ("brushed", 0.29, 0.73), *[block(x, -40, 13, 6, 168, 8, 0.85) for x in (-161, 161)])
@@ -369,7 +382,7 @@ def fittings(scene):
     driver_heads(
         scene,
         t,
-        [(0, 0, 45), (0, 10, 45), (16, -60, 38), (16, -27, 38), (39, -81, 50), (39, -71, 50)],
+        [(16, -60, 38), (16, -27, 38), (39, -81, 50), (39, -71, 50)],
         1.8,
         GUN,
     )

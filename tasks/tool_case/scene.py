@@ -19,7 +19,8 @@ def bodies(parts):
 def setup(label: str) -> Scene:
     camera = {
         "initial": None,
-        "open": Camera((0.08, -0.32, 0.46), (0.023, -0.043, 0.024), fx=1240, fy=1240),
+        "open": Camera((0.055, -0.49, 0.55), (0.02, -0.122, 0.024), fx=1100, fy=1100),
+        "installed": Camera((0.08, -0.32, 0.46), (0.023, -0.043, 0.024), fx=1240, fy=1240),
         "loaded": Camera((0, -0.18, 0.68), (0, -0.043, 0.022), fx=1915, fy=1915),
         "secured": Camera((-0.17, -0.44, 0.54), (0, -0.025, 0.036), fx=1680, fy=1680),
         "closed": Camera((0.05, -0.53, 0.37), (0.026, 0.035, 0.03), fx=1380, fy=1380),
@@ -33,7 +34,7 @@ def setup(label: str) -> Scene:
         box(0, 225, 23, 280, 32, 30),
     ]
     tray = [
-        box(0, -41, 12, 316, 164, 8),
+        box(0, -41, 9.5, 316, 164, 3),
         box(0, -128, 28, 316, 10, 40),
         box(0, 39, 32, 316, 8, 32),
         box(0, -156, 31, 104, 12, 15),
@@ -59,22 +60,30 @@ def setup(label: str) -> Scene:
     guides, stops = [], []
     for sign in (-1, 1):
         stops.append(box(sign * 142, 123, 67, 32, 156, 14))
-        for rail, end, shoulder in ((-127, -131, -125), (37, 41, 35)):
+        for rail, end, shoulder in ((-127, -131, -125), (38, 41, 36.5)):
             guides += [
-                box(sign * 131, rail, 57, 54, 12, 3),
+                box(sign * 131, rail, 57, 54, 8 if rail > 0 else 12, 3),
                 box(sign * 131, end, 51.75, 54, 4, 7.5),
-                box(sign * 106, shoulder, 51.75, 4, 8, 7.5),
-                box(sign * 156.5, shoulder, 51.75, 3, 8, 7.5),
+                box(sign * 106, shoulder, 51.75, 4, 5 if rail > 0 else 8, 7.5),
+                box(sign * 156.5, shoulder, 51.75, 3, 5 if rail > 0 else 8, 7.5),
             ]
+
+    # The unequal sockets accept the tray in one direction. A continuous
+    # 3 mm web below them keeps the drawer bottom closed.
+    floor = [
+        (-158, 158, -123, -7),
+        (-158, 158, 17, 41),
+        (-158, -93, -7, 17),
+        (-63, 53, -7, 17),
+        (103, 158, -7, 17),
+    ]
+    tray += [box((a + b) / 2, (c + d) / 2, 13.5, b - a, d - c, 5) for a, b, c, d in floor]
 
     # Trim the insert from the outside edges of each recess.
     felt = [
         (-150, -144, -123, 35),
         (144, 150, -123, 35),
         (-144, 144, 34, 35),
-        (-144, -3, 31, 34),
-        (-3, 3, -24, 34),
-        (-144, -3, -24, -21),
         (-144, 144, -123, -114),
         (-83, 27, -114, -60),
         (27, 44, -114, -24),
@@ -83,13 +92,11 @@ def setup(label: str) -> Scene:
     ]
     tray += [box((a + b) / 2, (c + d) / 2, 21, b - a, d - c, 10) for a, b, c, d in felt]
     tray.append(box(-28, -42, 19.9, 110, 36, 7.8))
-    # End keepers capture both rear bezels, the blade tip and the gauge's left edge.
+    # The blade bridge and the gauge lip stay fixed to the drawer.
     keepers = [
-        box(0, 5, 33.5, 6, 24, 15),
-        box(0, 5, 43, 34, 24, 4),
         box(16, -62, 30, 12, 4, 8),
-        box(16, -25, 28.9, 12, 2, 10.2),
-        box(16, -43, 36, 12, 42, 4),
+        box(16, -29, 28.9, 12, 2, 10.2),
+        box(16, -45, 36, 12, 38, 4),
         box(39, -76, 36, 10, 20, 20),
         box(47.5, -76, 48, 27, 20, 4),
     ]
@@ -114,7 +121,7 @@ def setup(label: str) -> Scene:
     case = [timber(m) for i, m in enumerate(cabinet) if i != 1]
     case.append(ws.block(0, 150, 88.5, 350, 210, 29, 4, 1.7))
     boards = [timber(tray[i]) for i in (1, 2, 4, 7)]
-    boards.append(ws.block(0, -41, 11.6, 316, 164, 7.2, 1.2))
+    boards.append(ws.block(0, -41, 9.5, 316, 164, 3, 1.2))
     keeper = ws.join([timber(m) for m in keepers])
     cap = ws.join([timber(m) for m in guides])
     catch = ws.join([timber(m) for m in stops])
@@ -143,7 +150,7 @@ def setup(label: str) -> Scene:
     scene.visual("cabinet", catch, color=ws.BRASS[0], metallic=0.81, roughness=0.38)
     scene.visual("drawer", cap, color=ws.GUN[0], metallic=0.72, roughness=0.32)
     scene.visual("drawer", keeper, color=ws.BRASS[0], metallic=0.82, roughness=0.31)
-    ws.fittings(scene)
+    ws.fittings(scene, floor)
     scene.visual("cabinet", housing, color=ws.GUN[0], metallic=0.72, roughness=0.32)
     ws.driver_heads(scene, "cabinet", [(x, y, 48) for x in (181, 207) for y in (9, 29)], 2.1)
     bolt = [
@@ -181,12 +188,47 @@ def setup(label: str) -> Scene:
         )
         ws.driver_heads(scene, rest, [(sx, sy, 10) for sx in (-19, 19) for sy in (-36, 36)], 2.2)
         ws.surface(scene, rest, ws.BRASS, *[ws.block(sx, 0, 21, 18.4, 82.4, 2.2, 1.7) for sx in (-37, 37)])
+    # A lift-out pair of pockets with a common handle above the keeper.
+    # Local z=0 is the underside of the tray, with both feet below it.
+    loose = label in ("initial", "open")
+    base = [
+        box(0, 0, 1.75, 260, 54, 3.5),
+        box(-78, 0, -2.25, 22, 16, 4.5),
+        box(78, 0, -2.25, 42, 16, 4.5),
+    ]
+    edges = [box(0, y, 6, 260, 1.8, 5) for y in (-26.1, 26.1)]
+    handle = [
+        box(0, 0, 16.0, 6, 24, 25),
+        box(0, 0, 30.5, 34, 24, 4),
+        box(0, 0, 42, 27, 14, 19),
+    ]
+    scene.mesh(
+        "carrier",
+        ws.join([timber(m) for m in base]),
+        hulls=bodies([m.copy() for m in base + edges + handle]),
+        xyz=(0, -0.262, 0.0045) if loose else (0, 0.001 * (dy + 5), 0.016),
+        mass=0.096,
+        friction=0.41,
+        color=ws.GUN[0],
+        roughness=0.35,
+        metallic=0.73,
+    )
+    ws.surface(scene, "carrier", ws.BRASS, *[timber(m) for m in edges + handle])
+    ws.surface(scene, "carrier", ("baize", 0.88, 0), ws.block(0, 0, 3.39, 258, 50.5, 0.4))
+    ws.surface(scene, "carrier", ws.GUN, *[ws.block(x, 0, 51.55, 1, 10, 0.3) for x in range(-9, 10, 3)])
+    # The wide and narrow fixing plates show the footprints of the feet below.
+    ws.surface(
+        scene, "carrier", ws.BRASS, ws.block(-78, 0, 3.55, 22, 16, 0.2), ws.block(78, 0, 3.55, 42, 16, 0.2)
+    )
+    ws.driver_heads(
+        scene, "carrier", [(x, y, 3.6) for x in (-86, -70, 60, 96) for y in (-4, 4)], 1.55, ws.GUN
+    )
     for name, sign in (("bar_left", -1), ("bar_right", 1)):
         # Leave 0.5 mm of running clearance to each stop in the photographed layouts.
-        x = 148.5 if label in ("open", "loaded") else 114.5
+        x = 148.5 if label in ("open", "installed", "loaded") else 114.5
         bar = box(0, 0, 0, 12, 166, 6)
         thumb = box(0, 0, 11, 12, 20, 16)
-        pads = [box(0, 50, -6, 12, 26, 6), box(0, -25, -5, 12, 32, 4)]
+        pads = [box(0, 50, -5, 12, 26, 4), box(0, -25, -5, 12, 32, 4)]
         # The outer heel on each pad drives a tool underneath its end keeper.
         heels = [box(sign * 10, y, 0, 8, 24, 6) for y in (50, -25)]
         feet = [box(sign * 11.5, y, -13, 5, 24, 20) for y in (50, -25)]
@@ -216,10 +258,10 @@ def setup(label: str) -> Scene:
         if name == "square":
             parts.append(box(71, 27, 0, 110, 24, 4))
         rot = Rotation.identity()
-        xyz = [target[0], target[1] + dy, 16 + size[2] / 2]
+        xyz = [target[0], target[1] + dy, (19.5 if name in ("level", "meter") else 16) + size[2] / 2]
         if label == "loaded":
             xyz[0] += 14 * np.sign(xyz[0])
-        if label in ("initial", "open"):
+        if label in ("initial", "open", "installed"):
             rot = Rotation.from_euler("ZYX", [yaw, pitch, roll], degrees=True)
             # The stock is thicker than the blade. Rest both the edge of
             # the stock and the far end of the blade on the bench.

@@ -130,6 +130,44 @@ def pull():
     return move([((-2, y), z, -90, g) for y, z, g in path], [((236, -15), 155, 0, 56)])
 
 
+def install():
+    """Lift by the central rib and guide both feet into the drawer sockets."""
+    path = [
+        ((0, y), z, -90, g)
+        for y, z, g in [
+            (-262, 138, 42),
+            (-262, 89, 42),
+            (-262, 56, 42),
+            (-262, 49, 42),
+            (-262, 49, 9),
+            (-262, 49, 9),
+            (-262, 81, 9),
+            (-262, 145, 9),
+            (-192, 154, 9),
+            (-119, 151, 9),
+            (-44, 148, 9),
+            (2, 140, 9),
+            (9, 122, 9),
+            (10, 107, 9),
+            (10, 95, 9),
+            (10, 88, 9),
+            (9, 82, 9),
+            (9, 78, 9),
+            (9, 74, 9),
+            (9, 70, 9),
+            (8, 67, 9),
+            (8, 64, 9),
+            (8, 64, 9),
+            (8, 64, 26),
+            (8, 70, 28),
+            (6, 85, 28),
+            (2, 110, 28),
+            (-5, 145, 28),
+        ]
+    ]
+    return move(path, [((239, -34), 158, 0, 46)])
+
+
 def invert(side, width):
     """Roll a face-down instrument about its long axis over a split bench rest."""
     x, yaw = side * 305, side * 90
@@ -237,10 +275,11 @@ def actions():
     yield bolt(True)
     yield pull()
     yield slide(True)
+    yield install()
     yield move(invert(-1, 40), invert(1, 46))
     yield move(bench(-1, 20), bench(1, 22))
     yield move(roll(-305, 0, -90, 40, 20), roll(305, 0, -90, 46, 22))
-    yield move(pack((-330, -42, -90), (-100, 6, -90), 40), pack((331, -46.5, 97), (100, 6, 90), 46))
+    yield move(pack((-330, -42, -90), (-100, 9, -90), 40), pack((331, -46.5, 97), (100, 9.5, 90.5), 46))
     yield move(turn_square(), invert(1, 66))
     yield move(lift_square(), bench(1, 26))
     yield move(roll(-394, -111, -20, 110, 4, 27), roll(305, 0, -90, 66, 26))
