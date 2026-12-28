@@ -67,8 +67,13 @@ def require_match(row, entry):
         raise ValueError(f"Incompatible evidence: {bad}")
 
 
+def inputs(entry):
+    """The folder recorded for a run locates it in Git. Renaming it changes no input."""
+    return {k: v for k, v in entry.items() if k != "task"}
+
+
 def check_verify(report, entry):
-    require_match(report, entry)
+    require_match(report, inputs(entry))
     scores = report["scores"]
     partial = report["partial"]
     if len(scores) != 2 or not 0 <= partial["initial"] < value(partial) < 1:
