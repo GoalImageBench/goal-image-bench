@@ -315,14 +315,13 @@ def setup(label: str) -> Scene:
     initial = label == "initial"
     loose_return = initial or label == "cleat"
     if initial:
-        cam = Camera((0, -0.46, 0.66), (0, -0.044, 0.04), fx=1120, fy=1120)
+        scene = Scene(camera=None)
     elif label == "cleat":
-        cam = Camera((0.045, 0.456, 0.079), (0.026, -0.02, 0.046), fx=1200, fy=1200)
+        scene = Scene(camera=Camera((0.045, 0.456, 0.079), (0.026, -0.02, 0.046), fx=1200, fy=1200))
     elif label == "loaded":
-        cam = Camera((0.093, -0.96, 0.67), (0, -0.06, 0.093), fx=2640, fy=2640)
+        scene = Scene(camera=Camera((0.093, -0.96, 0.67), (0, -0.06, 0.093), fx=2640, fy=2640))
     else:
-        cam = Camera((-0.093, -0.665, 0.6), (-0.036, -0.125, 0.062), fx=1620, fy=1620)
-    scene = Scene(camera=cam)
+        scene = Scene(camera=Camera((-0.093, -0.665, 0.6), (-0.036, -0.125, 0.062), fx=1620, fy=1620))
     stand(scene)
     lower(scene, initial)
     elbow(scene, loose_return)

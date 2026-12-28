@@ -1,6 +1,6 @@
 # Two-tier egg dispenser
 
-Fit the loose wooden parts to the green counter base and load the dispenser. Both long trays lie on their sides at the start. The three goal views reveal different parts of the assembly.
+Fit the loose wooden parts to the green counter base and load the dispenser. Both long trays lie on their sides at the start. The initial image and all live observations use the standard dual YAM cameras. Only the three goal images use closer external views to reveal different parts of the assembly.
 
 - `cleat` looks across the back of the worktop. Both trays are upright and the lower tray is in place. Its green shoe fits under the lip in the middle of the base. The green tongue at its high end still projects into the open.
 - `lower_and_return` shows the return straddling the high end. The cross-pin is exposed and two balls are queued against the lower stop.
