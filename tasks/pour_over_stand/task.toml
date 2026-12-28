@@ -1,0 +1,8 @@
+[task]
+id = "pour_over_stand"
+version = "1.0.0"
+station = "dual_yam"
+time_limit_s = 900
+
+[images]
+goals = ["assembled", "joinery"]
