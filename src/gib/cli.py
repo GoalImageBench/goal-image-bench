@@ -9,7 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from gib import agents
-from gib.registry import STATIONS, create, load, name, run_id, write_json
+from gib.registry import STATIONS, create, load, run_id, task_id, task_name, write_json
 
 
 def parser():
@@ -17,7 +17,8 @@ def parser():
     sub = root.add_subparsers(dest="cmd", required=True)
     sub.add_parser("doctor", help="Inspect the local runtime and GPU")
     new = sub.add_parser("new", help="Create an empty robot station")
-    new.add_argument("id", type=name)
+    new.add_argument("id", type=task_id)
+    new.add_argument("--name", type=task_name, help="Human-readable task title")
     new.add_argument("--station", required=True, choices=STATIONS)
     new.add_argument("--parent", type=Path, default=Path("tasks"))
     freeze = sub.add_parser("freeze", help="Freeze a reviewed directory of submissions")
@@ -91,7 +92,7 @@ def main():
         PYGLET_HEADLESS="1",
     )
     if args.cmd == "new":
-        print(create(args.parent / args.id, args.station).resolve())
+        print(create(args.parent / args.id, args.station, args.name).resolve())
         return
     if args.cmd == "doctor":
         import newton
@@ -125,7 +126,7 @@ def main():
 
             print("OK", check_packet(task))
         else:
-            print("OK", task.id, task.check())
+            print("OK", task.id, task.name, task.check())
         return
     label = task.id + "-" + args.cmd
     if args.cmd == "eval":
