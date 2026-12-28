@@ -10,7 +10,7 @@ from gib.sdk import Camera, Scene
 ASSETS = Path(__file__).parent / "assets"
 
 CAMERAS = {
-    "initial": Camera((-0.085, -0.64, 0.81), (-0.055, 0, 0.07), fx=1350, fy=1350),
+    "initial": None,
     "assembled": Camera((-0.056, -0.714, 0.36), (0, 0, 0.114), fx=1785, fy=1785),
     "joinery": Camera((0.276, 0.715, 0.39), (0.028, 0, 0.11), fx=1770, fy=1770),
 }
