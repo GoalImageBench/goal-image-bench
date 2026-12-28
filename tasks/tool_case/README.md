@@ -1,54 +1,60 @@
 # The metrology drawer
 
-Reorient four instruments, fit them into a sliding drawer and secure them for storage. Two captive brass bars cross the empty pockets in the initial scene. The three goal views show how the contents and hardware fit together.
+Put four measuring instruments away in a walnut bench cabinet. The drawer starts halfway in, with both brass bars over the empty cutouts. A spirit level and a laser distance meter lie face down on split rests. A digital angle gauge lies face down on the bench. A try square stands on its stock with its blade upright.
 
-* `loaded` shows the open drawer with the bars parked against the outside stops. The plumb vial on the left end of the level, the laser meter's keypad, the square's offset blade and the angle gauge's display specify which face and which end belong where.
-* `secured` shows the same instruments with both bars slid inward. The padded undersides now bridge the tools, and the thumb pieces line up with the opening in the cabinet.
-* `closed` shows the final position of the drawer front and pull. The instruments remain inside.
+## Reading the pictures
 
-The spirit level, laser distance meter and digital angle gauge start on narrow edges. The square stands on its stock with the blade upright. Their intended top faces point in different directions. The 10 mm deep pockets leave little room for the fingers. A raised support carries the thin steel blade of the square.
+The rear tools have the same length and similar footprints. A direction such as “put the two long instruments at the back” leaves their order, polarity and insertion depth unspecified. The cutouts also allow a tool to lie flat without engaging its keeper.
+
+* `open` shows how far the drawer extends, where the bars park and which parts of the empty slots lie under brass lips.
+* `loaded` shows each tool just outside its keeper. The plumb vial, laser keypad, square blade and gauge display distinguish the faces and ends.
+* `secured` shows the four tools shifted toward the centre, with the bars across them. Each outer end fits against a rubber foot. The inner ends sit under the fixed brass keepers. In particular the tip of the steel rule threads under a narrow bridge.
+* `closed` shows the final position of the drawer front and pull. The instruments remain secured inside.
+
+Only these goal views use detail cameras. Initial and live observations use the stock dual YAM station cameras. The scorer only checks the final state and a short interval of settling.
 
 ## Mechanism and reference
 
-The walnut cabinet and long plinth form one fixed bench fixture. A 520 g drawer rests on the plinth. Its side runners slide under overhanging lips, with end blocks to stop pullout and an internal crosspiece to stop inward travel after 166 mm. Each 65 g brass-finished retainer slides 35 mm in channels fixed to the front and rear walls. Both the drawer and the two retainers are free rigid bodies constrained by contact.
+The cabinet and the two split rests are fixed to the bench. The rests leave room for a finger underneath a tool while turning it onto its edge. A 520 g drawer rests on the plinth. Its side runners slide under overhanging lips, with end blocks to stop pullout and an internal crosspiece to stop inward travel after 166 mm. Each 65 g brass-finished bar slides 35 mm in channels fixed to the front and rear walls. The drawer and the two bars are free bodies constrained by contact.
 
-The cabinet ceiling is 74 mm above the table. Two fixed shoulders under the ceiling reduce clearance to 60 mm near the sides. The thumb pieces rise to 70 mm. Leaving a bar outboard brings its thumb piece against the shoulder partway through closing. Moving the bars inward clears that obstruction and brings the pads 2–8 mm above the packed tools, less than the depth of the pockets.
+Each bar has two rubber heels that push the tools inwards by about 14 mm on the return stroke. The heels and keepers secure opposite ends of the tools. Under the cabinet ceiling two fixed shoulders reduce clearance from 74 to 60 mm at the sides. The 70 mm high thumb pieces can only pass inside those shoulders. A fully parked heel also projects beyond the side clearance at the mouth. Either obstruction can stop the drawer.
 
-The public reference uses synchronized `move_j` calls and the stock station's YAM inverse kinematics. The arms pinch the ribbed thumb pieces and slide the retainers apart. Each hand rolls one instrument flat under gravity, pinches it and releases it over its pocket. The arms repeat the operation with the other two instruments, tipping the square by its blade and picking it up by its stock. Both hands return the retainers to the inside stops. The left fingers then push the pull to the rear stop and both arms withdraw.
+The public reference uses synchronized `move_j` commands and stock YAM inverse kinematics. One hand pulls the drawer open. The two hands slide the bars apart. Each hand rolls its inverted instrument by 78 degrees in the air, lowers it onto a split rest and releases it on edge. The hands change grasp, carry the tools to the bench, tip them face up and load the rear pockets. One hand tips the square by the blade while the other prepares to turn the gauge on the vacant right rest. The hands lower the front pair into place, return the bars and push the drawer shut.
 
-The insert and the rubber pads are rigid. Rectangular collision strips approximate the rounded edges of the cuts. Bevels, screws, printed scales, switches and optics are finish details. Each instrument is a single rigid body with static vials or readouts. The task uses unmodified Newton physics.
+The insert and rubber pads are rigid. Rectangular collision strips approximate rounded corners. Bevels, screws, scales, switches and optics are finish details. The instruments each have a single rigid body and static vials or readouts. The task uses unmodified Newton physics.
 
 ## Scoring and equivalences
 
-The scorer checks the final arrangement in the drawer frame. Either arm can operate either bar. Any grasp, move order or combination of simultaneous motions can earn the same score. Each instrument can earn 0.25.
+Each instrument can earn 0.25. Either hand may operate any tool or bar. The scorer accepts any grasp and order, including sliding a tool under its keeper independently of the bar.
 
-| Credit | Physical evidence |
+| Credit | Evidence per instrument |
 | --- | --- |
 | 0.04 | Released, bearing on the drawer and near its own pocket |
-| 0.04 | Face and long axis aligned with the image |
-| 0.08 | Both the body and a distal landmark seated at the correct depth |
-| 0.04 | The retainer over this seated tool has slid inward |
-| 0.05 | The drawer has carried this seated tool into the cabinet |
+| 0.04 | Correct face and long axis near the slot centreline |
+| 0.04 | Body and inner end lowered to the correct depth |
+| 0.04 | Inner end under the keeper |
+| 0.04 | Corresponding bar over the captured tool |
+| 0.05 | Drawer carries this captured tool into the cabinet |
 
-Credit tapers between the tolerances in `score.py`. Full seating allows 8 mm of horizontal error at the body and landmark, 1.8 mm of depth error and 5 degrees of orientation error. The square's second point is at the blade tip. The faces and asymmetric details distinguish end-for-end rotations. The scorer checks both ends of each bar within its guides. Full retention allows 5.5 mm of lateral error at either end, enough for the thumb piece to clear the corresponding cabinet shoulder. The bar must stay within 2.5 mm of the guide in height and along the drawer.
+The scorer measures the body and a distal point in drawer coordinates. The pocket permits sliding between `loaded` and `secured`. Full lowering allows 8 mm of horizontal error relative to that path, 1.8 mm of depth error and 5 degrees of orientation error. Full capture requires at least 2 mm of overlap underneath the lip. Credit tapers through the ranges in `score.py`. Bar position is measured at both guide shoes. Full retention allows 5.5 mm of lateral error, enough clearance for the thumb piece to pass the cabinet shoulder. The bar must stay within 2.5 mm of its guide in height and along the drawer.
 
-The final 0.4 s must show release and stability within 1.25 mm and 1.2 degrees, allowing one camera interval at the boundary. Tool and bar stability are measured in the drawer frame so the contents retain credit in transit. Drawer stability is measured against the table. Closure credit grows with insertion and saturates within 4 mm of the closed goal on the runners. An empty drawer earns zero in every position.
+The last 0.4 s must show release and stability within 1.25 mm and 1.2 degrees, allowing one camera interval at the boundary. Tool and bar stability are measured relative to the drawer. Drawer stability is measured relative to the table. Closure credit grows with insertion and saturates within 4 mm of the closed goal on the runners. An empty drawer earns zero.
 
 ## Physical checks
 
-These are Newton runs using the public arm interface. The shortened and altered runs use the same scene and scorer as the complete reference.
+The following scores come from Newton simulations driven by the public YAM interface. The intermediate scores are diagnostics on prefixes of the reference trace.
 
 | Test | Progress |
 | --- | ---: |
-| Close the empty drawer with the final four commands | 0.000 |
-| Try the two rear placements without moving the bars aside | 0.102 |
-| Seat the rear pair with the bars outboard | 0.320 |
-| Fit all four tools with the bars outboard | 0.640 |
-| Attempt to close the loaded drawer without returning the bars | 0.741 |
-| Return both bars over the four instruments before closing | 0.800 |
+| Open the drawer and park both bars | 0.000 |
+| Drop both rear instruments straight onto their final centres | 0.128 |
+| Lower the rear pair into the open ends of the slots | 0.240 |
+| Lower all four into their slots | 0.480 |
+| Try to close with all four loaded but both bars still parked | 0.480 |
+| Return both bars and engage the keepers | 0.800 |
 | Stow the secured drawer and withdraw | 1.000 |
 
-With the bars left across the empty pockets, the two instruments caught on the brass and came to rest at angles of 23° to their targets. Both received some placement credit and neither received seating credit. With the tools correctly fitted but the bars left outboard, the thumb pieces hit the cabinet shoulders. After the hands withdrew, the drawer was 83.6 mm short of the closed position.
+The direct drops left one end of each instrument on the drawer floor and the other on top of the centre keeper. Contact heights were 15.6 and 44.6 mm, with tilts of 15.9 and 16.2 degrees. The tools earned placement and some alignment credit. Neither earned lowering credit. In the second altered trajectory the right bar's heel caught the cabinet side at the mouth, leaving 133.7 mm of travel. All four instruments were still short of their keepers. They retained their lowering credit.
 
 ## Provenance
 

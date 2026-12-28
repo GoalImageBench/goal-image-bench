@@ -119,6 +119,10 @@ def marking(scene, name, x, y, z, w, d, text, base, ink, size, rough=0.45, metal
         faces=[[0, 1, 2], [0, 2, 3]],
         process=False,
     )
+    if z < 0:
+        mesh.apply_transform(
+            tm.transformations.rotation_matrix(np.pi, (1, 0, 0), point=0.001 * np.array([x, y, z]))
+        )
     mesh.visual = tm.visual.TextureVisuals(uv=0.5 + points * [0.499, -0.499], image=img)
     scene.visual(name, mesh, roughness=rough, metallic=metal)
 
@@ -137,9 +141,16 @@ def driver_heads(scene, name, centres, r, material=BRASS):
 def level(scene):
     # Extrusion, two ground running edges, protective end plugs.
     name = "level"
-    surface(scene, name, STEEL, *[block(0, s * 18.7, 8.93, 113, 2.5, 2.1, 0.55) for s in (-1, 1)])
-    surface(scene, name, RUBBER, *[block(s * 59, 0, 0, 8, 39.8, 19.95, 3, 0.85) for s in (-1, 1)])
-    surface(scene, name, BLUE, block(0, 0, 8.41, 109.9, 34.9, 1.12, 2))
+    surface(scene, name, STEEL, *[block(0, y, -10, 102, 3, 0.36) for y in (-18, 18)])
+    surface(scene, name, GUN, block(0, 0, -10.1, 73, 20, 0.44, 2))
+    surface(scene, name, IVORY, *[block(x, 0, -10.38, 1.2, 13, 0.22) for x in (-32, 32)])
+    marking(scene, name, 0, 0, -10.45, 58, 15, "LEVEL  /  114", "#363e43", "#e1e7e4", 7)
+    for i in (-1, 1):
+        surface(scene, name, CHROME, cyl(i * 44, 0, -10.04, 3.3, 0.44))
+        surface(scene, name, GUN, block(i * 44, 0, -10.31, 4.9, 0.81, 0.2))
+    surface(scene, name, STEEL, *[block(0, s * 18.7, 8.93, 104, 2.5, 2.1, 0.55) for s in (-1, 1)])
+    surface(scene, name, RUBBER, *[block(s * 54, 0, 0, 6, 39.8, 19.95, 3, 0.85) for s in (-1, 1)])
+    surface(scene, name, BLUE, block(0, 0, 8.41, 101.9, 34.9, 1.12, 2))
     surface(
         scene,
         name,
@@ -160,7 +171,7 @@ def level(scene):
     surface(scene, name, ((0.5, 0.85, 0.027), 0.14, 0.10), *vials)
     surface(scene, name, GUN, *rings)
     surface(scene, name, ((0.93, 1, 0.68), 0.19, 0), *bubbles)
-    driver_heads(scene, name, [(i * 51, j * 13, 9) for i in (-1, 1) for j in (-1, 1)], 1.38, CHROME)
+    driver_heads(scene, name, [(i * 48, j * 13, 9) for i in (-1, 1) for j in (-1, 1)], 1.38, CHROME)
     marking(scene, name, 0, -12.8, 9.03, 27, 5.6, "0.5 mm/m", "#144667", "#f0f2eb", 3.7)
 
 
@@ -197,6 +208,7 @@ def meter(scene):
     surface(
         scene, name, RUBBER, *[block(26, y, -11.24, 14, 0.95, 0.2, 0.32, 0.07) for y in (-8, -5, -2, 1, 4, 7)]
     )
+    marking(scene, name, -11, 0, -11.55, 30, 19, "L  40 m", "#23292c", "#ffb44f", 6.2)
     # Optics on the measuring end.
     surface(scene, name, STEEL, cyl(57, -6, 1, 6.2, 0.48, "x"))
     surface(scene, name, PITCH, cyl(57.23, -6, 1, 5.4, 0.32, "x"), cyl(57, 7, 1, 3.4, 0.46, "x"))
@@ -251,6 +263,14 @@ def square(scene):
 
 def gauge(scene):
     name = "gauge"
+    surface(scene, name, OXIDE, block(0, 1, -11, 65, 60, 0.52, 6))
+    surface(scene, name, GUN, block(0, 1, -11.28, 57, 54, 0.35, 5))
+    surface(scene, name, PITCH, block(0, -6, -11.5, 45, 28, 0.3, 3))
+    surface(scene, name, RUBBER, block(0, -6, -11.68, 42, 25, 0.25, 3))
+    surface(scene, name, STEEL, *[block(x, -6, -11.94, 1, 12, 0.28) for x in (-16, -13, -10)])
+    marking(scene, name, 0, 17, -11.61, 46, 12, "ANGLE / 90", "#383f43", "#e8ecea", 6.8)
+    marking(scene, name, 5, -6, -11.92, 24, 9, "2 × AAA", "#28292b", "#d2cdc6", 4)
+    surface(scene, name, CHROME, *[cyl(x, y, -11.42, 1.8, 0.43) for x in (-24, 24) for y in (-21, 21)])
     surface(scene, name, OXIDE, block(0, 0, 10.22, 67, 64, 4.7, 6, 0.71))
     surface(scene, name, GUN, block(0, 0, 12.1, 60, 58, 1.69, 4))
     surface(scene, name, PITCH, block(0, 7.25, 12.72, 53, 29, 0.72, 4))
@@ -289,10 +309,10 @@ def liner():
         return round_path([(a, c), (b, c), (b, d), (a, d)], r)
 
     holes = [
-        recess(-144, -6, -21, 31, 7),
-        recess(8, 134, -24, 34, 9),
-        recess(55, 135, -109, -31, 10),
-        round_path([(-140, -114), (-96, -114), (-96, -60), (14, -60), (14, -24), (-140, -24)], 4),
+        recess(-144, -3, -21, 31, 7),
+        recess(3, 144, -24, 34, 9),
+        recess(44, 144, -109, -31, 10),
+        round_path([(-144, -114), (-83, -114), (-83, -60), (27, -60), (27, -24), (-144, -24)], 4),
     ]
     points = np.vstack([np.array([[-150, -123], [150, -123], [150, 35], [-150, 35]]), *holes])
     faces = Delaunay(points).simplices
@@ -343,9 +363,16 @@ def fittings(scene):
     surface(scene, c, GUN, block(0, 45.17, 78.68, 345, 0.65, 0.83, 0.3, 0.19))
     surface(scene, t, ((0.043, 0.105, 0.097), 0.89, 0), block(0, -44, 15.6, 300, 158, 0.8, 0.47, 0.15))
     surface(scene, t, ("baize", 0.91, 0), liner())
-    surface(scene, t, ((0.043, 0.105, 0.097), 0.89, 0), block(-41, -42, 19.9, 110, 36, 7.8, 1.1))
+    surface(scene, t, ((0.043, 0.105, 0.097), 0.89, 0), block(-28, -42, 19.9, 110, 36, 7.8, 1.1))
     surface(scene, t, ("brushed", 0.29, 0.73), *[block(x, -40, 13, 6, 168, 8, 0.85) for x in (-161, 161)])
     surface(scene, t, BRASS, *[block(0, -133.1, j, 301, 0.48, 0.94, 0.23, 0.06) for j in (13, 43)])
+    driver_heads(
+        scene,
+        t,
+        [(0, 0, 45), (0, 10, 45), (16, -60, 38), (16, -27, 38), (39, -81, 50), (39, -71, 50)],
+        1.8,
+        GUN,
+    )
     # Brass bridge pull with a fluted centre bar.
     surface(
         scene,

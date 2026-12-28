@@ -1,8 +1,8 @@
 [task]
 id = "tool_case"
-version = "1.1.0"
+version = "1.2.0"
 station = "dual_yam"
 time_limit_s = 600
 
 [images]
-goals = ["loaded", "secured", "closed"]
+goals = ["open", "loaded", "secured", "closed"]

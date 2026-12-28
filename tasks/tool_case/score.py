@@ -60,27 +60,39 @@ def score(record, goals):
     closure = ramp(dy, 4, 164) if on_rails and stable(frames, "drawer") else 0.0
     bars = {name: retention(frames, goals, name) for name in ("bar_left", "bar_right")}
     tools = {}
-    # A second point checks the far end, especially important on the long try square.
-    ends = {"level": (63, 0, 0), "meter": (57, 0, 0), "gauge": (34, 33, 0), "square": (126, 27, 0)}
-    for name, tip in ends.items():
+    # The tool's centre can slide along the cutout. The inner end must reach
+    # under its brass lip before the bar or the cabinet secures the tool.
+    ends = {
+        "level": ((57, 0, 0), -17),
+        "meter": ((-57, 0, 0), 17),
+        "gauge": ((-34, -6, 0), 61),
+        "square": ((126, 27, 0), 10),
+    }
+    for name, (tip, lip) in ends.items():
         q, s = local(poses, name)
-        goal, desired = local(goals["loaded"], name)
-        distance = np.linalg.norm(q - goal)
+        goal, desired = local(goals["secured"], name)
+        start, _ = local(goals["loaded"], name)
+        offset = np.clip(q[0], min(start[0], goal[0]), max(start[0], goal[0])) - goal[0]
+        delta = q - goal - [offset, 0, 0]
+        distance = np.linalg.norm(delta)
         angle = np.rad2deg((desired.inv() * s).magnitude())
-        err = q - goal + s.apply(tip) - desired.apply(tip)
-        planar = max(np.linalg.norm((q - goal)[:2]), np.linalg.norm(err[:2]))
-        depth = max(abs(q[2] - goal[2]), abs(err[2]))
+        err = delta + s.apply(tip) - desired.apply(tip)
+        planar = max(np.linalg.norm(delta[:2]), np.linalg.norm(err[:2]))
+        depth = max(abs(delta[2]), abs(err[2]))
+        overlap = np.sign(goal[0]) * (lip - (q + s.apply(tip))[0])
         resting = stable(frames, name) and any(
             set(c["bodies"]) == {name, "drawer"} and c["normal_N"] > 0.01 for c in final["contacts"]
         )
         near = ramp(distance, 9, 70) if resting else 0.0
         aligned = near * ramp(angle, 5, 55) * ramp(planar, 9, 38)
-        seated = aligned * ramp(depth, 1.8, 8) * ramp(planar, 8, 14) * ramp(angle, 5, 13)
+        lowered = aligned * ramp(depth, 1.8, 8) * ramp(planar, 8, 14) * ramp(angle, 5, 13)
+        seated = lowered * ramp(-overlap, -2, 0)
         bar = bars["bar_left" if name in ("level", "square") else "bar_right"]
-        credit = 0.04 * near + 0.04 * aligned + seated * (0.08 + 0.04 * bar + 0.05 * closure)
+        credit = 0.04 * (near + aligned + lowered) + seated * (0.04 + 0.04 * bar + 0.05 * closure)
         tools[name] = dict(
             credit=credit,
             resting=resting,
+            lip_overlap_mm=round(float(overlap), 3),
             error_mm=round(float(planar), 3),
             depth_mm=round(float(depth), 3),
             angle_deg=round(float(angle), 3),
