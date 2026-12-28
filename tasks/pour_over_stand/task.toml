@@ -6,3 +6,6 @@ time_limit_s = 900
 
 [images]
 goals = ["assembled", "joinery"]
+
+[submission]
+evaluation = "261228-155237-pour_over_stand-eval-codex-01f8eaf350a5"
