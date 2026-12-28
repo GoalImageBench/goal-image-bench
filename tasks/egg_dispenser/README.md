@@ -45,3 +45,5 @@ Another replay released the last ball beyond the crest. It contacted the upper t
 ## Provenance
 
 This is a new procedural implementation of the AsPictured D06 wooden egg-run design for the standard dual YAM station. The counter mount, grip clearances, profiles, contact pieces, wood grain atlas and brass hardware are generated in `scene.py`. The task contributes its own geometry, textures and reference waypoints for redistribution with the benchmark. The robot and worktop come from the benchmark station. There are no external asset downloads or simulator patches.
+
+`assets/rollout-final.png` is the full final frame at 891.543 s of the selected Astra-6.3 High x Codex rollout. It is included only for review.
