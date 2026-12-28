@@ -19,10 +19,9 @@ def move(left, right):
         return result
 
     lq, rq = path(-0.305, left), path(0.305, right)
-    if len(lq) == 1:
-        lq *= len(rq)
-    if len(rq) == 1:
-        rq *= len(lq)
+    # Hold the last waypoint while the other hand finishes its move.
+    lq += [lq[-1]] * (len(rq) - len(lq))
+    rq += [rq[-1]] * (len(lq) - len(rq))
     return dict(tool="move_j", points=[a + b for a, b in zip(lq, rq, strict=True)])
 
 
@@ -87,21 +86,41 @@ def slide(out):
     return move(sweep(-1), sweep(1))
 
 
+def bolt(unlock):
+    """Slide the tab between the fixed stops on the right cheek."""
+    start, end = (160, 201) if unlock else (196, 155)
+    path = [
+        ((x, 19), z, 0, g)
+        for x, z, g in [
+            (start, 150, 30),
+            (start, 92, 30),
+            (start, 60, 30),
+            (start, 60, 11),
+            ((start + end) / 2, 60, 11),
+            (end, 60, 11),
+            (end, 60, 11),
+            (end, 60, 32),
+            (end, 150, 32),
+        ]
+    ]
+    return move([((-212, -13), 159, -30, 46)], path)
+
+
 def pull():
     """Take the pull between the pads and draw it out against the end stops."""
     path = [
-        (-71, 140, 30),
-        (-71, 83, 24),
-        (-71, 64, 26),
-        (-71, 59, 24),
-        (-71, 54, 22),
-        (-71, 53, 22),
-        (-71, 48, 21),
-        (-71, 42, 21),
-        (-71, 36, 21),
-        (-71, 33, 16),
-        (-71, 33, 9),
-        *((y, 32, 9) for y in (-86, -104, -121, -138, -154, -156, -164, -164)),
+        (8, 140, 30),
+        (8, 83, 24),
+        (8, 64, 26),
+        (8, 59, 24),
+        (8, 54, 22),
+        (8, 53, 22),
+        (8, 48, 21),
+        (8, 42, 21),
+        (8, 36, 21),
+        (8, 33, 16),
+        (8, 33, 9),
+        *((y, 32, 9) for y in (-10, -28, -46, -66, -86, -104, -121, -138, -154, -156, -164, -164)),
         (-160, 32, 16),
         (-158, 32, 20),
         (-156, 46, 20),
@@ -173,18 +192,58 @@ def bench(side, thickness):
     ]
 
 
+def turn_square():
+    """Pivot the thick end of the square until the rule points up."""
+    start = (-244.7, -186.5)
+    return [
+        *((start, z, -20, 58, 0) for z in (129, 81, 53, 36, 24, 17, 14)),
+        *((start, z, -20, 26, 0) for z in (14, 47, 100)),
+        ((-272, -80), 135, -43, 26, 0),
+        ((-301, 8), 136, -67, 26, 0),
+        ((-308, 63), 133, -90, 26, 0),
+        ((-308, 113), 118, -90, 26, 0),
+        *(((-308, 113), 113, -90, 26, a) for a in (12, 24, 36, 48, 60, 68, 74, 78, 81)),
+        *(((-308, 113), 72, -90, g, 81) for g in (26, 26, 40, 40)),
+        *(
+            ((-308, y), z, -90, 40, angle)
+            for y, z, angle in [
+                (98, 77, 81),
+                (81, 85, 78),
+                (60, 96, 74),
+                (55, 115, 64),
+                (55, 130, 45),
+                (55, 145, 24),
+                (55, 145, 0),
+            ]
+        ),
+    ]
+
+
+def lift_square():
+    """Pinch the stock near the end opposite the steel rule."""
+    return [
+        ((-343, 64), 149, -90, 45),
+        *(((-330, 116), z, -90, g) for z, g in [(145, 45), (107, 45), (78, 45), (78, 15), (143, 15)]),
+        ((-355, 28), 142, -71, 15),
+        ((-382, -58), 137, -42, 15),
+        *(
+            ((-403, -138), z, -20, g)
+            for z, g in [(118, 15), (63, 15), (32, 15), (24, 15), (24, 45), (68, 45), (135, 45)]
+        ),
+    ]
+
+
 def actions():
+    yield bolt(True)
     yield pull()
     yield slide(True)
     yield move(invert(-1, 40), invert(1, 46))
     yield move(bench(-1, 20), bench(1, 22))
     yield move(roll(-305, 0, -90, 40, 20), roll(305, 0, -90, 46, 22))
-    yield move(pack((-330, -42, -90), (-100, 6, -90), 40), pack((330, -46, 90), (100, 6, 90), 46))
-    left = roll(-394, -111, -20, 110, 4, 27)
-    yield move(left, [((280, -34), 155, 40, 80)])
-    yield move(left[-1:], invert(1, 66))
-    yield move(left[-1:], bench(1, 26))
-    yield move(left[-1:], roll(305, 0, -90, 66, 26))
+    yield move(pack((-330, -42, -90), (-100, 6, -90), 40), pack((331, -46.5, 97), (100, 6, 90), 46))
+    yield move(turn_square(), invert(1, 66))
+    yield move(lift_square(), bench(1, 26))
+    yield move(roll(-394, -111, -20, 110, 4, 27), roll(305, 0, -90, 66, 26))
     yield move(pack((-368, -126, -20), (-116, -70, 0.7), 32), pack((305, -57, 0), (99, -65, 0), 68))
     yield slide(False)
     push = [
@@ -200,6 +259,7 @@ def actions():
         (-54, 135),
     ]
     yield move([((-10, y), z, -90, 5) for y, z in push], [((239, -34), 158, 0, 46)])
+    yield bolt(False)
     yield move([((-165, -32), 185, -48, 54)], [((258, 8), 185, 0, 54)])
     yield move([((-250, 21), 184, -15, 74)], [((280, 20), 189, 0, 74)])
     yield dict(tool="move_j", points=[yam.joint_pos(yam.HOME)])

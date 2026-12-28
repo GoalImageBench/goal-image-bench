@@ -19,13 +19,13 @@ def bodies(parts):
 def setup(label: str) -> Scene:
     camera = {
         "initial": None,
-        "open": Camera((0.08, -0.32, 0.46), (0, -0.043, 0.024), fx=1420, fy=1420),
+        "open": Camera((0.08, -0.32, 0.46), (0.023, -0.043, 0.024), fx=1240, fy=1240),
         "loaded": Camera((0, -0.18, 0.68), (0, -0.043, 0.022), fx=1915, fy=1915),
         "secured": Camera((-0.17, -0.44, 0.54), (0, -0.025, 0.036), fx=1680, fy=1680),
-        "closed": Camera((0.05, -0.53, 0.37), (0, 0.035, 0.03), fx=1380, fy=1380),
+        "closed": Camera((0.05, -0.53, 0.37), (0.026, 0.035, 0.03), fx=1380, fy=1380),
     }[label]
     scene = Scene(camera=camera)
-    dy = {"initial": 85, "closed": 165}.get(label, 0)
+    dy = {"initial": 165, "closed": 165}.get(label, 0)
     cabinet = [
         box(0, 63, 4, 350, 384, 8),
         box(0, 150, 89, 350, 210, 30),
@@ -94,6 +94,17 @@ def setup(label: str) -> Scene:
         box(47.5, -76, 48, 27, 20, 4),
     ]
 
+    # The bolt rides through a slotted brass housing on the right cheek.
+    # The outboard flange bottoms against the housing at one end of the
+    # stroke and the end block at the other.
+    cabinet.extend([box(217, 19, 15.5, 84, 42, 31), box(171, 19, 28.25, 8, 42, 5.5)])
+    socket = [box(257, 19, 38, 5, 33, 14)]
+    for side in (-1, 1):
+        socket += [
+            box(194, 19 + 12 * side, 37.5, 35, 4.6, 13),
+            box(194, 19 + 10 * side, 46, 35, 8, 4),
+        ]
+
     # The frame and innermost drawer bottom carry the mass, all runners are solid.
     def timber(part):
         x, y, z = part.center_mass
@@ -107,13 +118,14 @@ def setup(label: str) -> Scene:
     keeper = ws.join([timber(m) for m in keepers])
     cap = ws.join([timber(m) for m in guides])
     catch = ws.join([timber(m) for m in stops])
+    housing = ws.join([timber(m) for m in socket])
     scene.mesh(
         "cabinet",
         ws.texture(ws.join(case), "walnut"),
         mass=3,
         xyz=(0, 0, 0),
         fixed=True,
-        hulls=bodies(cabinet + stops),
+        hulls=bodies(cabinet + stops + socket),
         friction=0.09,
         color=(1, 1, 1),
         roughness=0.42,
@@ -132,6 +144,27 @@ def setup(label: str) -> Scene:
     scene.visual("drawer", cap, color=ws.GUN[0], metallic=0.72, roughness=0.32)
     scene.visual("drawer", keeper, color=ws.BRASS[0], metallic=0.82, roughness=0.31)
     ws.fittings(scene)
+    scene.visual("cabinet", housing, color=ws.GUN[0], metallic=0.72, roughness=0.32)
+    ws.driver_heads(scene, "cabinet", [(x, y, 48) for x in (181, 207) for y in (9, 29)], 2.1)
+    bolt = [
+        box(0, 0, 0, 74, 18, 12),
+        box(40, 0, 0, 6, 28, 12),
+        box(-15, 0, 10, 12, 8, 8),
+        box(-15, 0, 23, 12, 20, 18),
+    ]
+    scene.mesh(
+        "bolt",
+        ws.join([timber(m) for m in bolt]),
+        hulls=bodies(bolt),
+        xyz=(0.175 if label in ("initial", "closed") else 0.211, 0.019, 0.037),
+        mass=0.073,
+        friction=0.29,
+        color=ws.BRASS[0],
+        roughness=0.33,
+        metallic=0.85,
+    )
+    ws.surface(scene, "bolt", ws.GUN, *[ws.block(-15, y, 32, 9, 1, 0.5) for y in range(-7, 8, 3)])
+    ws.driver_heads(scene, "bolt", [(40, y, 6.1) for y in (-9, 9)], 1.9, ws.GUN)
     for x in (-305, 305):
         rest = "rest_" + ("left" if x < 0 else "right")
         blocks = [box(0, 0, 5, 104, 92, 10)] + [box(i, 0, 33, 18, 82, 46) for i in (-37, 37)]
@@ -176,7 +209,7 @@ def setup(label: str) -> Scene:
     for name, target, size, mass, (x, y, yaw, roll, pitch) in (
         ("level", (-66, 5), (114, 40, 20), 0.068, (-305, 113, 0, 180, 0)),
         ("meter", (66, 5), (114, 46, 22), 0.087, (305, 113, 0, 180, 0)),
-        ("square", (-107, -69), (32, 78, 20), 0.065, (-394, -111, -20, 0, -90)),
+        ("square", (-107, -69), (32, 78, 20), 0.065, (-243.7, -183.74, -20, 0, 175.84)),
         ("gauge", (89, -70), (68, 66, 26), 0.094, (364, -157, -24, 180, 0)),
     ):
         parts = [box(0, 0, 0, *size)]
@@ -188,7 +221,10 @@ def setup(label: str) -> Scene:
             xyz[0] += 14 * np.sign(xyz[0])
         if label in ("initial", "open"):
             rot = Rotation.from_euler("ZYX", [yaw, pitch, roll], degrees=True)
-            xyz = [x, y, (56 if y > 0 else 0) + size[2 if roll else 0] / 2]
+            # The stock is thicker than the blade. Rest both the edge of
+            # the stock and the far end of the blade on the bench.
+            height = 11.14 if name == "square" else size[2] / 2
+            xyz = [x, y, (56 if y > 0 else 0) + height]
         if name == "level":
             main = [ws.block(0, 0, -1, 102, 40, 18, 1.1, 0.6)]
             mat = ws.BLUE

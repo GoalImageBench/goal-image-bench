@@ -10,7 +10,7 @@ def pose(row):
 
 def local(poses, name):
     p, r = pose(poses[name])
-    if name == "drawer":
+    if name in ("drawer", "bolt"):
         return p, r
     q, s = pose(poses["drawer"])
     return s.inv().apply(p - q), s.inv() * r
@@ -21,7 +21,7 @@ def ramp(value, full, zero):
 
 
 def stable(frames, name):
-    """Measure tools in drawer coordinates and the drawer in world coordinates."""
+    """Measure tools in drawer coordinates and the cabinet hardware in world coordinates."""
     p, r = local(frames[-1]["poses"], name)
     if frames[-1]["seconds"] - frames[0]["seconds"] < 0.365:
         return False
@@ -49,6 +49,23 @@ def retention(frames, goals, name):
     return ramp(error[0], 5.5, 19)
 
 
+def engagement(frames, goals):
+    """The tongue must sit across the front panel and stay in its cheek guide."""
+    p, r = local(frames[-1]["poses"], "bolt")
+    target, rot = local(goals["closed"], "bolt")
+    ends = [(-37, 0, 0), (37, 0, 0)]
+    error = abs(p - target + r.apply(ends) - rot.apply(ends)).max(axis=0)
+    if error[1] > 3 or error[2] > 3 or not stable(frames, "bolt"):
+        return 0.0
+    # Across the rear edge of the tongue, measure overlap with the drawer
+    # front relative to the panel's right edge and check the panel is behind it.
+    q, s = pose(frames[-1]["poses"]["drawer"])
+    x, y, z = s.inv().apply(p + r.apply((-37, 9, 0)) - q)
+    if not (-145 < y < -132 and 20 < z < 42):
+        return 0.0
+    return ramp(x, 143, 158)
+
+
 def score(record, goals):
     frames = [f for f in record if f["seconds"] >= record.last["seconds"] - 0.40001]
     final = record.last
@@ -58,6 +75,7 @@ def score(record, goals):
     dx, dy, dz = abs(p - target)
     on_rails = dx <= 2.5 and dz <= 1.5 and (rot.inv() * r).magnitude() < np.deg2rad(1.4)
     closure = ramp(dy, 4, 164) if on_rails and stable(frames, "drawer") else 0.0
+    locked = engagement(frames, goals)
     bars = {name: retention(frames, goals, name) for name in ("bar_left", "bar_right")}
     tools = {}
     # The tool's centre can slide along the cutout. The inner end must reach
@@ -88,7 +106,8 @@ def score(record, goals):
         lowered = aligned * ramp(depth, 1.8, 8) * ramp(planar, 8, 14) * ramp(angle, 5, 13)
         seated = lowered * ramp(-overlap, -2, 0)
         bar = bars["bar_left" if name in ("level", "square") else "bar_right"]
-        credit = 0.04 * (near + aligned + lowered) + seated * (0.04 + 0.04 * bar + 0.05 * closure)
+        secured = 0.04 + 0.04 * bar + closure * (0.03 + 0.02 * locked)
+        credit = 0.04 * (near + aligned + lowered) + seated * secured
         tools[name] = dict(
             credit=credit,
             resting=resting,
@@ -102,5 +121,6 @@ def score(record, goals):
         drawer_remaining_mm=round(float(dy), 3),
         closure=closure,
         retainers=bars,
+        lock=locked,
         tools=tools,
     )
