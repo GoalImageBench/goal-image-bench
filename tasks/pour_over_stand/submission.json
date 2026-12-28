@@ -16,7 +16,7 @@
     "scope": "whole_embodiment",
     "gripper": "hold_measured"
   },
-  "task_sha256": "65e56d67ceae1009a2f12823262453f63f8bc0a1217b6cb990026dda05b5ebd8",
+  "task_sha256": "bdedeff911cea7c685095e8003e191c83496817bb789ab16d599ea95be20aa05",
   "simulator_sha256": "733ffa36ef02e2b085b42122416424e3f17e8f3f3bf58aaabc52fba216186d66",
   "platform_sha256": "5523c27adc55e3f69ff816a40b4d69a5056a49737fe9051a5849344155e34e8b",
   "protocol": "gib.deployment.v2",
