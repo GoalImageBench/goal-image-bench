@@ -1,18 +1,21 @@
 # Submit one task
 
-Use your own RTX GPU and model quota. Submit one task per pull request. Keep all changes in one folder under `tasks/`.
+Use your own RTX GPU and model quota. Submit one task per pull request. Keep all changes in one folder under `tasks/`. Choose the task ID and [check the asset scale](#asset-scale-and-task-names) before running a model.
 
 ## Checklist before submission
 
+Complete all 14 items in the [PR template](.github/pull_request_template.md). Give a short, task-specific reason or measurement for each check. The [PR description](#pr-description) includes the images and scores that support these checks.
+
 ### Task design
 
-- [ ] **Goal image necessity** — I can point to a detail in the goal image that would be difficult to specify precisely in words alone.
+- [ ] **Goal image necessity** — I explained above why language alone would make this goal difficult to specify.
 - [ ] **Meaningful challenge** — The robot must infer how to reach the pictured outcome through physical manipulation.
 - [ ] **Goal clarity** — The images show the relationships that determine the score. I included extra angles or intermediate views where needed.
 
 ### Simulation quality
 
-- [ ] **Visual fidelity** — The geometry, materials and scale look realistic in the robot's camera views.
+- [ ] **Visual fidelity** — The geometry and materials look realistic in the robot's camera views.
+- [ ] **Real-world asset scale** — I checked the assets against plausible real-world dimensions. For any enlargement or reduction outside that range, I used the `simplified_` task prefix and explained the scale change and its reason here.
 - [ ] **Physical realism** — I reviewed the run locally and checked that contacts, grasping and release behave plausibly.
 - [ ] **Feasibility** — The selected robot could reasonably perform the task on a real tabletop.
 
@@ -24,17 +27,28 @@ Use your own RTX GPU and model quota. Submit one task per pull request. Keep all
 
 ### Submission
 
-- [ ] The task includes all required files and assets. Its scene code reproduces the initial PNG and every goal PNG.
-- [ ] I documented asset sources and redistribution permissions, and explained any custom Newton patch.
-- [ ] `gib check tasks/my_task --submission` passed for the revision in this PR.
+- [ ] **Required files and images** — The task contains its code, assets, receipt and review frame. Its scene reproduces the initial PNG and every goal PNG.
+- [ ] **Asset provenance** — I documented asset sources and redistribution permissions, and explained any custom Newton patch.
+- [ ] **Submission check** — `gib check tasks/my_task --submission` passed for the revision in this PR.
+- [ ] **Evaluated commit in branch history** — The selected evaluation's Git commit is an ancestor of the submitted revision.
 
 Keep reference and model videos local. You do not need to upload or link them.
+
+## Asset scale and task names
+
+Choose a repository-wide unique `task.id` in lowercase snake_case. The directory and PR title use this ID. Write `task.name` as a short description for readers. For example, `gib new spice_caddy --name "Assemble a wooden spice caddy" --station dual_yam` creates `tasks/spice_caddy/task.toml` with both fields. Check existing folders and open PRs before choosing an ID.
+
+Use dimensions that make sense for the real objects the task depicts. Check the visible meshes and collision geometry in metres. Compare key dimensions with a physical object, a product specification or a typical example of the same kind. For a tabletop toy, compare with a physical toy of that kind. If a design represents a full-size object, use that object as the reference.
+
+If you deliberately enlarge or shrink an object beyond a plausible size, including to adjust difficulty or reach, **prefix the task ID with `simplified_`**. In the scale checklist item, state the real and simulated dimensions, which features changed and why. For example, a watch assembly with a 308 mm case that gives the robot room to grasp its parts belongs under `tasks/simplified_watch_assembly/`. Compare the case diameter with a typical wristwatch and describe any separate changes to the gripping surfaces.
+
+To rename a task, move its folder and update `task.id` together. Edit `task.name` independently. Keep the selected evaluation, its receipt and the evaluated commit in the branch history. Describe the rename in the PR. A metadata-only change requires no new reference or model run.
 
 ## What to include
 
 | Path inside the task | Purpose |
 |---|---|
-| `task.toml` | Folder ID, version, station, positive time limit in seconds, ordered goal labels and selected evaluation ID |
+| `task.toml` | Folder ID, human-readable name, version, station, positive time limit in seconds, ordered goal labels and selected evaluation ID |
 | `scene.py` | Implement `setup(label)` for initial and every declared label |
 | `images/initial.png` | Initial frame in the live camera configuration |
 | `images/<label>.png` | One RGB PNG per declared goal in the specified order |
@@ -42,10 +56,11 @@ Keep reference and model videos local. You do not need to upload or link them.
 | `reference.py` | Solve the task through the public robot motion interface |
 | `README.md` | Explain intent, what the images specify, stage credit, equivalences, failure cases, known limitations and asset permissions |
 | `submission.json` | Current verification summary and receipt for the selected run |
+| `assets/rollout-final.png` | Full final video frame of the selected qualifying model run, for review only |
 | `assets/` | Local task resources when needed |
 | `sim/changes.patch`, `sim/reason.md` | Only when the default Newton behavior needs a task-specific change |
 
-The author sets the time limit for everyone. Use the same assets across views. The initial external calibration drives live observations. Goal views may show different configurations or details with independent external calibrations. Both YAM wrist mounts are fixed. Neither station accepts wrist overrides. See [authoring](docs/authoring.md) for signatures and units.
+The author sets the time limit for everyone. Use the same assets across views. Use `Scene(camera=None)` for the initial layout and preserve the station's calibration, full frame and resolution in every raw observation. The model may crop or zoom an image after receiving it. Goal images can use their own external viewpoints. Both YAM wrist mounts stay fixed. See [authoring](docs/authoring.md) for signatures and units.
 
 ## Renderer setup
 
@@ -102,7 +117,9 @@ Each completed evaluation prints a new folder under `output/`. Look for `"eligib
 
 You can change assets, images, scoring or other task inputs after evaluation. Choose any qualifying run for this task. Keep its original commit in your branch history so reviewers can reproduce that revision. Squashing or rebasing away the evaluated commit breaks the link.
 
-Use the folder name as the ID. Replace this example with your own.
+Copy the last frame of the selected model video into `assets/rollout-final.png` at its original resolution. This file is review evidence. Keep it out of the scene, reference, scorer and model inputs. Adding this frame does not require another run.
+
+Set `EVAL_ID` to the original run folder name under `output/`, including the old task ID if you renamed the task.
 
 ```sh
 EVAL_ID=261228-114523-my_task-eval-claude-a54db23c2f10
@@ -114,4 +131,17 @@ git commit -m "Submit my_task with its selected evaluation"
 
 `gib submit` checks the run files against `evaluation.json` and writes the ID to `[submission] evaluation` in `task.toml`. It creates `submission.json` with the selected run key, evaluated commit, model result and current reference scores. If the task changed, the command verifies the new images, scoring and robot solution. Supply `--verification "$VERIFY_DIR"` to reuse a matching verification. Submission never calls a model.
 
-Open a PR containing only the task folder. Use the current reference scores and the historical model score from `submission.json`. Keep `output/` private, including videos, model traces, credentials and raw records. Maintainers independently verify and rerun accepted tasks.
+## PR description
+
+Open a PR containing only the task folder. Use the title `Add task <task_id>: <brief>`, replacing the placeholders with the exact folder ID and a short description. For example, `Add task simplified_watch_assembly: Fit the gear train, bridge and crown`.
+
+Follow the [template](.github/pull_request_template.md) in order.
+
+1. **Task overview** — Give the human-readable task name and describe the physical outcome in one or two sentences.
+2. **Why is a goal image needed? (Why isn't language alone enough?)** — Focus on specifying the final state. Give an example of two arrangements a short description could fit. Explain which directions, correspondences or measurements would be awkward to spell out and which view makes them clear. For a tilted cube, a description would have to name the far face, define which edge is up and locate each colour relative to that edge. The views show those relationships together. A sequence of moves answers a different question.
+3. **Scene and goals** — Embed the initial scene, every goal in manifest order and the selected model's final frame. By default each goal shows the final state. Label every earlier stage explicitly, for example **Goal 1 (intermediate)**. Caption the model frame with its unrounded progress below 0.4 and what remained incomplete. Use direct image links pinned to the submitted commit so reviewers can inspect all images inline.
+4. **Evaluation** — Copy the current reference scores, selected model label and unrounded progress from `submission.json`. Link the evaluated commit and summarize changes since that run.
+5. **Score trajectories** — Show how both references and the selected model progressed. Include the start, meaningful gains and losses, and the terminal sample with times or motion numbers and the physical state. Combine matching reference trajectories. If progress stayed flat, show what the robot attempted and why it earned no additional credit. Label scores recomputed on partial histories as offline diagnostics. Only terminal scores are official.
+6. **Submission checklist** — Complete all 14 items with evidence, including the scale comparison and any reason for simplification.
+
+Keep `output/` private, including videos, model traces, credentials and raw records. Maintainers independently verify and rerun accepted tasks.

@@ -49,7 +49,9 @@ The relays listen on loopback. They use a per-session token and forward generati
 
 ## Evaluation history
 
-Before starting an evaluation, the CLI compares the task inputs on disk with the blobs in Git. The digest covers code, assets, configuration, ordered goal labels, PNGs and any patch. The manifest is parsed without its `[submission]` selection. The root README, generated `submission.json` and Python caches are excluded. The separate platform identity covers the installed source and station data.
+Before starting an evaluation, the CLI compares the task inputs on disk with the blobs in Git. The digest covers code, assets, configuration, ordered goal labels, PNGs and any patch. The digest omits `task.id`, `task.name`, the `[submission]` selection, the root README, generated `submission.json`, Python caches and the review-only `assets/rollout-final.png`. A rename leaves the input digest unchanged. The separate platform identity covers the installed source and station data.
+
+The Git commit fixes the evaluated revision. The folder recorded in the receipt locates the original files inside that commit. The validator reads those blobs directly and verifies their digest, using the original digest format for commits that predate `task.name`. It checks the current inputs separately against the reference evidence.
 
 Each `output/<id>/evaluation.json` records the evaluated commit, identity, engine versions, CLI, model, progress, timing and a SHA-256 index of local evidence. The run key is the SHA-256 digest of the sorted compact JSON receipt with `run_key` omitted. It detects inconsistent files. Anyone controlling the machine can generate a replacement receipt, so the digest alone cannot authenticate a provider call. Maintainers rerun tasks independently.
 

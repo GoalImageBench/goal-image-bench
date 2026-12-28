@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from gib.protocol import EVALUATION, EVIDENCE, POLICY, RELEASE, SUBMISSION
-from gib.registry import load, run_id
+from gib.registry import load, run_id, task_id, write_json
 from gib.registry.branch import digest
 from gib.registry.evidence import ADMISSION, PROTOCOL, RENDERER, read, require_match, run_key
 from gib.registry.history import committed
@@ -15,7 +15,7 @@ def check_evaluation(task, result, *, head="HEAD"):
     run_id(result["id"])
     if result["run_key"] != run_key(result):
         raise ValueError("Evaluation key mismatch")
-    revision = committed(task, result["git_commit"], head=head)
+    revision = committed(task, result["git_commit"], head=head, folder=result["task"])
     patch = revision.pop("patch_sha256")
     if patch and result["simulator_sha256"] != patch:
         raise ValueError("Wrong historical simulation patch")
@@ -71,7 +71,6 @@ def check_packet(task, *, head="HEAD"):
             schema=SUBMISSION,
             goals=list(task.goals),
             wrist_protection=POLICY,
-            task=task.id,
             version=task.version,
             task_sha256=task.check(),
             station=task.station,
@@ -94,10 +93,8 @@ def check_packet(task, *, head="HEAD"):
     if task.evaluation != result["id"]:
         raise ValueError("submission.evaluation does not select this run")
     check_evaluation(task, result, head=head)
-    return {
-        key: row[key]
-        for key in ("task", "version", "station", "time_limit_s", "task_sha256", "simulator_sha256")
-    }
+    keys = ("version", "station", "time_limit_s", "task_sha256", "simulator_sha256")
+    return dict(task=task.id, name=task.name, **{key: row[key] for key in keys})
 
 
 def freeze(root):
@@ -117,36 +114,36 @@ def run_suite(args, out):
     import subprocess
     import sys
 
-    from gib.registry import name, write_json
     from gib.registry.evidence import platform_id
 
     frozen = read(args.release)
     require_match(frozen, dict(schema=RELEASE, protocol=PROTOCOL, platform_sha256=platform_id()))
-    ids = [name(r["task"]) for r in frozen["tasks"]]
+    ids = [task_id(r["task"]) for r in frozen["tasks"]]
     if not ids or len(ids) != len(set(ids)):
         raise ValueError("Need a non-empty release with unique task IDs")
     for row in frozen["tasks"]:
         if check_packet(load(args.root / row["task"])) != row:
             raise ValueError(f"Task revision changed: {row['task']}")
     results = []
-    for task_id in ids:
+    for row in frozen["tasks"]:
+        slug = row["task"]
         cmd = [
             sys.executable,
             "-IB",
             "-m",
             "gib.cli",
             "eval",
-            str(args.root / task_id),
+            str(args.root / slug),
             *args.session.flags(),
         ]
-        log = out / (task_id + ".log")
-        print(task_id, log, flush=True)
+        log = out / (slug + ".log")
+        print(slug, row["name"], log, flush=True)
         with log.open("x") as stream:
             subprocess.run(cmd, stdout=stream, check=True)
         with log.open() as stream:
             folder = Path(stream.readline().strip())
         report = read(folder / "report.json")
-        results.append(dict(task=task_id, run=str(folder), report=report))
+        results.append(dict(task=slug, name=row["name"], run=str(folder), report=report))
         write_json(out / "results.json", results)
         if not report["valid"]:
-            raise ValueError(f"Invalid episode for {task_id}")
+            raise ValueError(f"Invalid episode for {slug}")

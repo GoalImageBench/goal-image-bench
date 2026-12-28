@@ -40,6 +40,7 @@ class Packages(unittest.TestCase):
 
     def test_empty(self):
         task = load(self.folder)
+        self.assertEqual(task.name, "Blank")
         self.assertEqual(task.labels, ("initial",))
         self.assertFalse(list((self.folder / "images").iterdir()))
         self.assertEqual(runpy.run_path(str(self.folder / "scene.py"))["setup"]("initial"), Scene())
@@ -49,6 +50,20 @@ class Packages(unittest.TestCase):
             task.check()
         with self.assertRaises(FileExistsError):
             create(self.folder, "franka")
+
+    def test_identifiers_and_display_names(self):
+        title = 'Arrange the “three” books on shelf "B"'
+        path = create(self.root / "shelf_2", "franka", title)
+        self.assertEqual(load(path).name, title)
+        for slug in ("SpiceCaddy", "spiceCaddy", "a__b", "3_tasks", "bad_", "_bad", "a-b", "a" * 65):
+            with self.subTest(slug=slug), self.assertRaisesRegex(ValueError, "task ID"):
+                create(self.root / slug, "franka")
+        for title in ("", "  ", "Two\nlines", "padded ", "spice_caddy", 123):
+            with self.subTest(title=title), self.assertRaisesRegex(ValueError, "task.name"):
+                create(self.root / "unused", "franka", title)
+        self.toml.write_text(self.toml.read_text().replace('name = "Blank"\n', ""))
+        with self.assertRaisesRegex(ValueError, "task.name"):
+            load(self.folder)
 
     def test_images_required_and_static(self):
         self.manifest()
