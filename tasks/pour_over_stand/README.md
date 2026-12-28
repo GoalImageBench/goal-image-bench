@@ -18,19 +18,44 @@ The empty glass has separate inner and outer walls, a pulled spout, and an integ
 
 ## Scoring
 
-A translated or rotated assembly on the tabletop is equivalent. Poses are measured relative to each mating part, so arm choice and order are unrestricted. Each earned part must be released and stable through the last 0.4 s, with at least 0.35 s observed. Its samples must stay within 2 mm and 2° of its final pose. Contact loads above 0.025 N count as contact. A required support pair must bear load in at least 75% of those samples. The base must be upright and rest on the table.
+A translated or rotated assembly on the tabletop is equivalent. Poses are measured relative to each mating part. Either hand may perform any operation in any order. A part must be released and stable over the last 0.4 s, with at least 0.35 s observed. Samples must stay within 2 mm and 2° of its final pose. A robot contact above 0.025 N invalidates that part. Each required support pair must bear more than 0.025 N in at least 75% of the samples.
 
 | Points | Fit |
 | ---: | --- |
-| 20 | Post seated in the T-slot within 3 mm across, 5 mm along and 2 mm vertically. |
-| 25 | Shelf supported by that post. Both ends of the lip must clear the far cheek and drop at least 5 mm below the sill. The shelf must be within 4° of level relative to the post. |
-| 25 | Key engaged above the hooked shelf with its shoulder within 5 mm of the outer face. It must bear against both pieces. |
-| 15 | Server upright on the base within 8 mm per horizontal axis of the register, spout within 20° of the pictured direction. |
-| 15 | Cone seated on the hooked shelf, its outlet through the bore within 5.5 mm of centre and the loop handle within 18° of the pictured direction. |
+| 10 + 10 | The post is upright with its foot captured at least halfway along its length in the T-slot. The centre must lie within 3 mm across and 2 mm vertically. Reaching within 5 mm of the blind stop earns the other 10. |
+| 25 | A stable upright supports the shelf. Both ends of the return lip must clear the far cheek and drop at least 5 mm below the sill. The shelf must be level within 4° relative to the post. |
+| 10 + 15 | Both tip corners reach the centre plane of the mortise, with the blade bearing on both the hooked shelf and the upright. Seating the shoulder within 5 mm of the outer face locks the joint and earns another 15. |
+| 10 + 5 | The server stands on the base within 8 mm per horizontal axis of the register. A spout within 20° of the pictured direction earns another 5. |
+| 10 + 5 | The cone rests on the hooked shelf with its outlet below the shelf and within 5.5 mm of the bore axis. A handle within 18° of the pictured direction earns another 5. |
 
-Progress is the sum divided by 100. A supported but short insertion can look convincing from the front. In a second public motion sequence we stopped the key approach early, released both parts and added the cone. The stand remained upright and the key still touched both pieces, but its shoulder stood 21.29 mm proud. The scorer withheld the 25 key points and returned **0.75**.
+Progress is the sum divided by 100. The base must rest level on the table to support a part. The post can also stand directly on its foot on the table during assembly. The upper joints earn credit on a supported upright even when the foot is short of its stop. A loose cone placed on a shelf lying on the table earns nothing.
 
-To reproduce that near miss, replace the following slice in a scratch copy of the reference before calling `actions()`. The only changed commands move the right wrist during insertion and release.
+### Regression tests
+
+We ran three alternative public action sequences in the same scene. To reproduce a case, edit a separate copy of the reference before calling `actions()`.
+
+* Release the post early. Its foot stays captured 48.83 mm short of the stop. The score is **0.10**.
+
+```python
+del STAGES[2:]
+del STAGES[1][18:]
+q = STAGES[1][-1][1]
+STAGES[1].extend([
+    ("right", q[:-1] + [0.75]),
+    ("right", [q[0], q[1] + 0.067, q[2] + 0.30, q[3] - 0.245, q[4], q[5], 0.75]),
+    ("right", HOME),
+])
+```
+
+* Place the server with a 41.19° spout error. The post and the glass placement earn **0.30**.
+
+```python
+del STAGES[3:]
+for i, (_, q) in enumerate(STAGES[2]):
+    q[5] -= 0.7 * min(1, max(0, (i - 7) / 9))
+```
+
+* Stop the key early, release both parts and add the cone. The shoulder stands 21.29 mm proud while the blade still reaches the centre plane and bears on both parts. The score is **0.85**.
 
 ```python
 STAGES[4][26:33] = [
@@ -41,7 +66,7 @@ STAGES[4][26:33] = [
 ]
 ```
 
-We also checked the scorer on copies of the final 40 samples. Rotating the entire assembly by 63° and shifting it by 50 mm preserved full credit. Turning the glass alone by 63° scored 0.85. Adding 0.3 N of finger contact on the key scored 0.75. Removing the support contact between the post and shelf left only the post and glass points, for 0.35.
+On copies of the final 40 samples we also tested a 63° rotation and 50 mm translation of the entire assembly (1.00), a 63° turn of either vessel alone (0.95), 0.3 N of finger contact on the key (0.75), and removal of the post–shelf support (0.35).
 
 ## Reproduction
 

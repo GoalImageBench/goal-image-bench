@@ -64,33 +64,57 @@ def score(record, goals):
         and abs(base[2]) < 2
         and attitude.as_matrix()[2, 2] > np.cos(np.radians(2))
     )
-    post = placed and stable("post") and support("base", "post") and fit("base", "post", [3, 5, 2], 2, 3)
+    # At the slot entrance (y = +65), half of the 88 mm foot is
+    # already captured. The blind stop is a separate depth test.
+    foot, _ = relative(final, "base", "post")
+    upright = (
+        stable("post")
+        and transform(final["post"])[1].as_matrix()[2, 2] >= np.cos(np.radians(4))
+        and (support("world", "post") or (placed and support("base", "post")))
+    )
+    captured = (
+        placed
+        and upright
+        and support("base", "post")
+        and foot[1] >= -5
+        and fit("base", "post", [3, 65, 2], 2, 3)
+    )
+    seated = captured and abs(foot[1]) <= 5
 
-    # Both ends of the return lip must have dropped behind the far cheek.
+    # The upper assembly can be sound even if the foot stops short.
     p, r = relative(final, "post", "shelf")
     lip = p + r.apply([[143, -21, -11], [143, 21, -11]])
-    hooked = np.all((lip[:, 0] >= 23.5) & (lip[:, 2] < 118))
     shelf = (
-        post
+        upright
         and stable("shelf")
         and support("post", "shelf")
-        and hooked
+        and np.all((lip[:, 0] >= 23.5) & (lip[:, 2] < 118))
         and fit("post", "shelf", [8, 6, 6], 4, 4)
     )
-    # The shoulder should be against the outside of the upright. Even a
-    # shallowly engaged wedge can carry the load, so contacts alone do not suffice.
-    blade, _ = relative(final, "post", "key")
+
+    # Both corners of the tapered tip must reach the centre plane
+    # of the mortise. Only a fully seated shoulder locks the joint.
+    blade, r = relative(final, "post", "key")
     gap = float(blade[0] - 24)
-    key = (
+    tips = blade + r.apply([[-46, -25, 0], [-46, 25, 0]])
+    engaged = (
         shelf
         and stable("key")
         and support("shelf", "key")
         and support("post", "key")
-        and fit("post", "key", [5, 5, 4], 4, 5)
+        and gap >= -5
+        and np.all(tips[:, 0] <= 0)
+        and fit("post", "key", [22, 5, 6], 4, 5)
     )
+    locked = engaged and fit("post", "key", [5, 5, 4], 4, 5)
+
     server = (
-        placed and stable("server") and support("base", "server") and fit("base", "server", [8, 8, 2], 3, 20)
+        placed
+        and stable("server")
+        and support("base", "server")
+        and fit("base", "server", [8, 8, 2], 3, 180)
     )
+    spout = server and fit("base", "server", [8, 8, 2], 3, 20)
     p, r = relative(final, "shelf", "dripper")
     outlet = p + r.apply([0, 0, -24])
     dripper = (
@@ -99,14 +123,19 @@ def score(record, goals):
         and support("shelf", "dripper")
         and np.linalg.norm(outlet[:2]) < 5.5
         and outlet[2] < -0.5
-        and fit("shelf", "dripper", [6, 6, 2], 3, 18)
+        and fit("shelf", "dripper", [6, 6, 2], 3, 180)
     )
+    handle = dripper and fit("shelf", "dripper", [6, 6, 2], 3, 18)
 
     stages = dict(
-        post=20 * int(post),
+        captured=10 * int(captured),
+        seated=10 * int(seated),
         tenon=25 * int(shelf),
-        key=25 * int(key),
-        server=15 * int(server),
-        dripper=15 * int(dripper),
+        engaged=10 * int(engaged),
+        locked=15 * int(locked),
+        server=10 * int(server),
+        spout=5 * int(spout),
+        dripper=10 * int(dripper),
+        handle=5 * int(handle),
     )
     return dict(progress=sum(stages.values()) / 100, points=stages, key_gap_mm=gap)
