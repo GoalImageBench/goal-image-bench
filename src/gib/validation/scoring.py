@@ -88,4 +88,4 @@ def check_reference(results):
 
 
 def difficulty(result):
-    return value(result) <= 0.4
+    return value(result) < 0.4

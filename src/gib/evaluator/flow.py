@@ -7,15 +7,15 @@ from contextlib import ExitStack
 
 from simple_rua.recording.decisions import FORMAT, Decisions
 
-from gib.registry import write_json
+from gib.registry import select, write_json
 from gib.registry.author import invoke
 from gib.registry.evidence import (
     check_verify,
+    evaluation,
     identity,
     read,
     require_match,
     submission,
-    validate_live,
 )
 from gib.validation.scoring import check_reference
 from gib.validation.views import prepare
@@ -76,14 +76,11 @@ def run_episode(run, p, entry, *, requests=None, live=None):
         reason = serial_reason(env.embodiment, t, live)
         lookahead = reason is None
         if live is not None:
-            from simple_rua.agents.codex import Codex
-            from simple_rua.agents.evaluation import Evaluation
-
             prepare_sandbox(run, env.spec.robot["camera"])
-            agent, policy, model, effort = "codex", None, live.model, "high"
-            harness = Codex(run, model, effort, stack=stack)
-            entry = dict(entry, version_cli=harness.version(), fast=live.fast)
-            evidence = Evaluation(harness, fast=live.fast)
+            evidence = live.session.start(run, stack)
+            harness = evidence.harness
+            agent, policy, model, effort = harness.name, None, harness.model, harness.effort
+            entry = dict(entry, version_cli=harness.version(), fast=evidence.fast)
         else:
             agent, policy = "scripted", "gib.agents.replay:replay"
             if any(c.get("tool") == "run" for g in requests for c in g["calls"]):
@@ -150,13 +147,49 @@ def verify(out, p, entry):
 
 
 def rescore(task, run, out):
+    out.mkdir(exist_ok=True)
     for file in ("frames.jsonl", "events.jsonl", "goals.json"):
         shutil.copyfile(run / file, out / file)
     return invoke(task, "score", out)
 
 
+def submit(args, task, out, entry):
+    from gib.registry.release import check_evaluation
+
+    if args.cmd == "pack":
+        run = args.run.resolve(strict=True)
+    else:
+        selected = args.evaluation or task.evaluation
+        if not selected:
+            raise ValueError("Select a run with --eval ID or [submission] evaluation in task.toml")
+        run = out.parent / selected
+    receipt = read(run / "evaluation.json")
+    check_evaluation(task, receipt)
+    historical = {k: receipt[k] for k in entry}
+    if receipt != evaluation(run, historical):
+        raise ValueError("Local evidence differs from the selected evaluation")
+    if historical == entry and rescore(task, run, out) != read(run / "score.json"):
+        raise ValueError("Score changed on identical input")
+    if args.verification or historical == entry:
+        report = read((args.verification or run) / "verification.json")
+    else:
+        with prepare(task, out, verify=True) as p:
+            if entry["task_sha256"] != p.digest:
+                raise ValueError("Task changed before verification")
+            report = verify(out, p, entry)
+    packet = submission(receipt, report, entry)
+    if task.digest() != entry["task_sha256"]:
+        raise ValueError("Task changed before submission")
+    select(task, receipt["id"])
+    write_json(task.path / "submission.json", packet)
+    print(task.path / "submission.json")
+
+
 def dispatch(args, task, out, sim_id):
     entry = identity(task, sim_id)
+    if args.cmd in ("submit", "pack"):
+        submit(args, task, out, entry)
+        return
     if args.cmd in ("verify", "eval"):
         with prepare(task, out, verify=True) as p:
             if entry["task_sha256"] != p.digest:
@@ -170,20 +203,22 @@ def dispatch(args, task, out, sim_id):
                 write_json(out / "verification.json", report)
             else:
                 verify(out, p, entry)
-            run_episode(out, p, dict(entry, role="live"), live=args)
-            result = validate_live(out, entry)
+            from gib.registry.history import snapshot
+
+            if snapshot(task) != args.git_commit:
+                raise ValueError("Task revision changed before model launch")
+            run_episode(out, p, dict(entry, role="live", git_commit=args.git_commit), live=args)
+            if rescore(task, out, out / "rescore") != read(out / "score.json"):
+                raise ValueError("Score changed on identical input")
+            receipt = evaluation(out, entry)
+            write_json(out / "evaluation.json", receipt)
+            result = {k: v for k, v in receipt.items() if k not in entry and k != "sha256"}
             write_json(out / "report.json", result)
             print(result)
         return
     run = args.run.resolve(strict=True)
     require_match(read(run / "entry.json"), entry)
-    if args.cmd == "pack":
-        if read(run / "score.json") != rescore(task, run, out):
-            raise ValueError("Score changed on identical input")
-        packet = submission(run, read((args.verification or run) / "verification.json"), entry)
-        write_json(task.path / "submission.json", packet)
-        print(task.path / "submission.json")
-    elif args.cmd == "rescore":
+    if args.cmd == "rescore":
         score = rescore(task, run, out)
         if score != read(run / "score.json"):
             raise ValueError("Score changed on identical input")

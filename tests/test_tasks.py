@@ -282,7 +282,8 @@ class Contract(unittest.TestCase):
                     self.assertTrue(np.all(normals[:, 1] * offset > 0))
 
     def test_admission(self):
-        self.assertTrue(difficulty({"progress": 0.4}))
+        self.assertTrue(difficulty({"progress": 0.3999999999}))
+        self.assertFalse(difficulty({"progress": 0.4}))
         self.assertFalse(difficulty({"progress": 0.4000000001}))
         for x in (True, "0", None, -1, float("nan"), float("inf"), 1.1):
             with self.assertRaises(ValueError):

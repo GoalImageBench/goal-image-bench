@@ -6,8 +6,10 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
-from gib.registry import STATIONS, create, load, name, write_json
+from gib import agents
+from gib.registry import STATIONS, create, load, name, run_id, write_json
 
 
 def parser():
@@ -23,8 +25,7 @@ def parser():
     suite = sub.add_parser("suite", help="Run each task in a frozen release once using local model quota")
     suite.add_argument("release", type=Path)
     suite.add_argument("--root", type=Path, default=Path("tasks"))
-    suite.add_argument("--fast", action="store_true")
-    suite.add_argument("--model", default="gpt-6.3-astra")
+    agents.options(suite)
     for cmd, help in [
         ("preview", "Render every label from scene.py"),
         ("check", "Check task package without running task code"),
@@ -32,7 +33,8 @@ def parser():
         ("eval", "Run a model locally using the task clock"),
         ("replay", "Re-run recorded robot commands"),
         ("rescore", "Apply score.py to a saved record"),
-        ("pack", "Write a submission evidence index"),
+        ("submit", "Select a historical evaluation and verify the current task"),
+        ("pack", "Select an evaluation using its local run path"),
     ]:
         p = sub.add_parser(cmd, help=help)
         p.add_argument("task", type=Path)
@@ -45,12 +47,12 @@ def parser():
             )
         if cmd in ("replay", "rescore", "pack"):
             p.add_argument("--run", required=True, type=Path)
-        if cmd in ("pack", "eval"):
+        if cmd == "submit":
+            p.add_argument("--eval", dest="evaluation", type=run_id, help="Local evaluation folder ID")
+        if cmd in ("pack", "eval", "submit"):
             p.add_argument("--verification", type=Path)
         if cmd == "eval":
-            p.add_argument("--profile", choices=["astra-high"], default="astra-high")
-            p.add_argument("--fast", action="store_true")
-            p.add_argument("--model", default="gpt-6.3-astra")
+            agents.options(p)
             p.add_argument(
                 "--lookahead",
                 action=argparse.BooleanOptionalAction,
@@ -71,7 +73,13 @@ def output(label):
 
 
 def main():
-    args = parser().parse_args()
+    root = parser()
+    args = root.parse_args()
+    if args.cmd in ("eval", "suite"):
+        try:
+            args.session = agents.resolve(args)
+        except ValueError as e:
+            root.error(str(e))
     os.environ.update(
         NPY_DISABLE_CPU_FEATURES="AVX512F,AVX512CD,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL",
         OPENBLAS_CORETYPE="Haswell",
@@ -119,7 +127,13 @@ def main():
         else:
             print("OK", task.id, task.check())
         return
-    out = output(task.id + "-" + args.cmd)
+    label = task.id + "-" + args.cmd
+    if args.cmd == "eval":
+        from gib.registry.history import snapshot
+
+        args.git_commit = snapshot(task)
+        label += "-" + args.session.agent + "-" + uuid4().hex[:12]
+    out = output(label)
     from gib.registry.branch import resolve
 
     sim_id = resolve(task, out)

@@ -4,6 +4,8 @@
 
 The folder name and `task.id` must match. Identifiers use lower-case ASCII, digits and underscores, start with a letter and contain at most 64 characters. `task.version` is a numeric x.y.z string. Choose `task.station` from `franka` and `dual_yam`. Set a positive whole number of seconds in `task.time_limit_s`. The `images.goals` array holds one or more unique ordered labels. The reserved label `initial` is implicit. A preview of the blank station can have zero goals and no time limit.
 
+Commit your inputs before [model evaluation](../CONTRIBUTING.md#model-evaluation). The submission command sets `submission.evaluation` in the manifest. This field selects a run by folder name and has no effect on the scene or score.
+
 Implement `scene.py` with the signature `setup(label: str) -> gib.sdk.Scene`. It is called once per label in manifest order, starting with initial. Construct a fresh scene on each call. Resolve files from the task module's `__file__`. Package all assets locally. Avoid absolute paths, network dependencies, undeclared files and nondeterministic random state.
 
 For each label the verifier renders the layout at robot home with Newton and Isaac Sim RTX and compares it with `images/<label>.png`. Only those PNGs belong in the images directory. The model receives the freshly rendered goals. Resave older images with `gib preview tasks/<id> --save --replace` after inspecting the new preview.

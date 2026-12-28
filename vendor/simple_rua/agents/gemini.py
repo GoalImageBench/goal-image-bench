@@ -1,15 +1,11 @@
 """Restore the PNGs that Antigravity CLI writes to its private media cache."""
 import base64
-from contextlib import contextmanager
-from http.client import HTTPConnection, HTTPSConnection
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import re
-import secrets
-from threading import Thread
-from urllib.parse import urlsplit
+
+from .transport import relay
 
 
 def prepare(body, out, tools):
@@ -41,46 +37,20 @@ def prepare(body, out, tools):
                                       data=base64.b64encode(image).decode("ascii")))]
 
 
-@contextmanager
-def relay(out, tools, test_url):
-    """The CLI has a per-run local key. Forward only Gemini generation calls."""
-    token = secrets.token_hex(24)
-    if test_url:
-        target = urlsplit(test_url)
-        if target.scheme != "http" or target.hostname != "127.0.0.1" or not target.port:
-            raise ValueError("Expected a loopback fixture")
-        key = "local-fixture"
-    else:
-        key = os.environ["GEMINI_API_KEY"]
+def provider(agent, opening):
+    base = agent.test_url or "https://generativelanguage.googleapis.com"
+    key = "local-fixture" if agent.test_url else os.environ["GEMINI_API_KEY"]
 
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
+    def configure(path, body):
+        if not re.fullmatch(r"/v1beta/models/[\w.-]+:streamGenerateContent\?alt=sse", path):
+            raise ValueError("Unexpected Gemini endpoint")
+        prepare(body, agent.out, opening.tools)
+        first = next(m for m in body["contents"] if m["role"] == "user")
+        for image in opening.images:
+            data = (agent.out / "work" / image).read_bytes()
+            first["parts"].append(dict(inlineData=dict(mimeType="image/png",
+                                        data=base64.b64encode(data).decode("ascii"))))
+        return {"x-goog-api-key": key}
 
-        def do_POST(self):
-            if (self.headers.get("x-goog-api-key") != token or not
-                re.fullmatch(r"/v1beta/models/[\w.-]+:streamGenerateContent\?alt=sse", self.path)):
-                self.send_error(403)
-                return
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            prepare(body, out, tools)
-            remote = (HTTPConnection(target.hostname, target.port, timeout=90) if test_url else
-                      HTTPSConnection("generativelanguage.googleapis.com", timeout=90))
-            try:
-                remote.request("POST", self.path, json.dumps(body).encode(),
-                               {"Content-Type": "application/json", "x-goog-api-key":key})
-                with remote.getresponse() as r:
-                    self.send_response(r.status)
-                    self.send_header("Content-Type",r.headers["Content-Type"])
-                    self.end_headers()
-                    while data := r.read1(65536):
-                        self.wfile.write(data)
-            finally:
-                remote.close()
-
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-        Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            yield dict(GEMINI_API_KEY=token, GOOGLE_GEMINI_BASE_URL=f"http://127.0.0.1:{server.server_port}")
-        finally:
-            server.shutdown()
+    url, token = agent.stack.enter_context(relay(agent, base, configure, "x-goog-api-key"))
+    return dict(GEMINI_API_KEY=token, GOOGLE_GEMINI_BASE_URL=url)

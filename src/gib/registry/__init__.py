@@ -35,6 +35,29 @@ def create(path, station):
     return path
 
 
+def run_id(s):
+    if not isinstance(s, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,140}", s):
+        raise ValueError("Expected an evaluation folder ID")
+    return s
+
+
+def input_file(path):
+    parts = path.split("/")
+    return "__pycache__" not in parts and path not in ("submission.json", "README.md")
+
+
+def task_digest(names, read):
+    h = sha256()
+    for name in sorted(names):
+        data = read(name)
+        if name == "task.toml":
+            raw = tomllib.loads(data.decode())
+            raw.pop("submission", None)
+            data = json.dumps(raw, sort_keys=True, allow_nan=False).encode()
+        h.update(name.encode() + b"\0" + sha256(data).digest())
+    return h.hexdigest()
+
+
 @dataclass(frozen=True)
 class Task:
     path: Path
@@ -44,6 +67,7 @@ class Task:
     time_limit_s: int | None
     goals: tuple[str, ...]
     branch: dict | None
+    evaluation: str | None = None
 
     @property
     def labels(self):
@@ -59,17 +83,14 @@ class Task:
         return self.path / "images" / (label + ".png")
 
     def digest(self):
-        h = sha256()
-        for f in sorted(self.path.rglob("*")):
-            rel = f.relative_to(self.path)
+        files = {}
+        for f in self.path.rglob("*"):
+            rel = f.relative_to(self.path).as_posix()
             if f.is_symlink():
                 raise ValueError(f"Symlink in task: {rel}")
-            if "__pycache__" in rel.parts or rel.as_posix() in ("submission.json", "README.md"):
-                continue
-            if f.is_file():
-                h.update(rel.as_posix().encode() + b"\0")
-                h.update(sha256(f.read_bytes()).digest())
-        return h.hexdigest()
+            if f.is_file() and input_file(rel):
+                files[rel] = f
+        return task_digest(files, lambda name: files[name].read_bytes())
 
     def check(self):
         from PIL import Image
@@ -95,8 +116,12 @@ def load(path):
     path = Path(path).resolve(strict=True)
     raw = tomllib.loads((path / "task.toml").read_text())
     data = raw["task"]
+    selected = raw.get("submission", {})
+    if not isinstance(selected, dict) or ("submission" in raw and set(selected) != {"evaluation"}):
+        raise ValueError("Use only submission.evaluation to select a run")
+    evaluation = run_id(selected["evaluation"]) if selected else None
     for section, keys in [
-        (raw, {"task", "images", "simulator"}),
+        (raw, {"task", "images", "simulator", "submission"}),
         (data, {"id", "version", "station", "time_limit_s"}),
         (raw["images"], {"goals"}),
     ]:
@@ -125,7 +150,25 @@ def load(path):
             raise ValueError("Simulation patch digest mismatch")
     elif (path / "sim/changes.patch").exists():
         raise ValueError("Undeclared simulation patch")
-    return Task(path, data["id"], data["version"], data["station"], limit, tuple(labels), branch)
+    return Task(path, data["id"], data["version"], data["station"], limit, tuple(labels), branch, evaluation)
+
+
+def select(task, evaluation):
+    """Edit the selection only. Preserve the author's formatting and comments."""
+    if task.evaluation == run_id(evaluation):
+        return
+    path = task.path / "task.toml"
+    text = path.read_text()
+    if task.evaluation:
+        pattern = rf"""(?m)^(\s*evaluation\s*=\s*["']){re.escape(task.evaluation)}(["'])"""
+        text = re.sub(pattern, lambda m: m[1] + evaluation + m[2], text)
+    else:
+        text += f'\n[submission]\nevaluation = "{evaluation}"\n'
+    expected = tomllib.loads(path.read_text())
+    expected["submission"] = {"evaluation": evaluation}
+    if tomllib.loads(text) != expected:
+        raise ValueError("Set [submission] evaluation in task.toml manually")
+    path.write_text(text)
 
 
 def write_json(path, row):

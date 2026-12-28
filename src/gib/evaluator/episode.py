@@ -43,7 +43,7 @@ class Episode:
         self.embodiment = resolve(t.station)
         note = (
             f"Reproduce the physical result specified by the {len(t.goals)} goal image(s). "
-            "The last attachment shows the initial scene. Use the supplied robot tools. "
+            "The last opening image shows the initial scene. Use the supplied robot tools. "
             f"You have {t.time_limit_s} seconds of evaluation time, including thinking and motion. "
             f"The total offline script budget is {t.budget_ns / 1e9:g} seconds (2% of the limit). "
             "Each goal has its own external calibration in goal_cameras, in attachment order. "

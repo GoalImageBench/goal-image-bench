@@ -182,6 +182,7 @@ def supervise(out, env, agent, policy, model, effort, cleanup, *, harness=None, 
                         if spec.metadata.get("host_timing", 0) >= 2:
                             launch = harness.instrument(launch)
                         cmd, proc_env = launch.argv, launch.env
+                        invocation["fixture"] = harness.test_url is not None
                         invocation["image_delivery"] = launch.image_delivery
                         if launch.stdin is not None:
                             proc_stdin = cleanup.enter_context(launch.stdin.open("rb"))

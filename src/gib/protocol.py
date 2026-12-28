@@ -1,7 +1,8 @@
 """Deployment rules. Static task validation imports only the standard library."""
 
 DEPLOYMENT = "gib.deployment.v2"
-SUBMISSION = "gib.submission.v2"
+SUBMISSION = "gib.submission.v3"
+EVALUATION = "gib.evaluation.v1"
 RELEASE = "gib.release.v2"
 CONTROL_HZ = 250
 CAMERA_HZ = 30
@@ -24,7 +25,9 @@ POLICY = dict(
 )
 EVIDENCE = (
     "entry.json",
+    "verification.json",
     "trace/permissions.json",
+    "trace/invocation.json",
     "trace/decisions.json",
     "trace/target_costs.json",
     "trace/robot_tools.json",

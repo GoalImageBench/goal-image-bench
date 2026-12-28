@@ -33,4 +33,4 @@ if task.branch and not (folder / "sim/reason.md").is_file():
 if task.branch:
     with tempfile.TemporaryDirectory() as d:
         resolve(task, Path(d))
-print(check_packet(task))
+print(check_packet(task, head=head))

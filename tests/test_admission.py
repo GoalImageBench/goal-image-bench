@@ -1,5 +1,7 @@
 """Synthetic records exercise the eligibility boundary without using any online model."""
 
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,11 +9,12 @@ from pathlib import Path
 from PIL import Image
 from simple_rua.recording.decisions import FORMAT
 
-from gib.protocol import POLICY
-from gib.registry import create, load, write_json
+from gib.agents import ASTRA, OPUS, Session
+from gib.registry import create, load, select, write_json
 from gib.registry.branch import digest
-from gib.registry.evidence import ASTRA, PROTOCOL, RENDERER, read, submission, validate_live
-from gib.registry.release import check_packet, freeze
+from gib.registry.evidence import evaluation, identity, read, run_key, submission, validate_live
+from gib.registry.history import snapshot
+from gib.registry.release import check_evaluation, check_packet, freeze
 
 
 class Admission(unittest.TestCase):
@@ -30,24 +33,17 @@ class Admission(unittest.TestCase):
         self.task = task = load(path)
         for name in task.labels:
             Image.new("RGB", (960, 720)).save(task.picture(name))
-        self.entry = entry = dict(
-            task=task.id,
-            version=task.version,
-            station=task.station,
-            goals=list(task.goals),
-            wrist_protection=POLICY,
-            task_sha256=task.check(),
-            protocol=PROTOCOL,
-            simulator="newton",
-            renderer=RENDERER,
-            time_limit_s=100,
-            simulator_sha256=digest(),
-            platform_sha256="a" * 64,
-        )
+        self.entry = entry = identity(task, digest())
         self.verification = dict(
             entry, scores=[dict(progress=1)] * 2, partial=dict(initial=0, progress=0.2, tick=8)
         )
-        self.run = run = root / "unit_evidence"
+        self.git("init", "-q")
+        self.git("config", "user.email", "tests@example.invalid")
+        self.git("config", "user.name", "GIB")
+        self.git("commit", "-qm", "Base", "--allow-empty")
+        self.base = self.git("rev-parse", "HEAD")
+        self.commit()
+        self.run = run = root / "output/unit_evidence"
         (run / "trace").mkdir(parents=True)
         (run / "video").mkdir()
         for name in (
@@ -60,18 +56,8 @@ class Admission(unittest.TestCase):
             "goals.json",
         ):
             (run / name).write_bytes(b"synthetic")
-        launch = dict(agent="codex", model=ASTRA, effort="high")
-        write_json(run / "entry.json", dict(entry, **launch, role="live", fast=False))
-        write_json(run / "trace/invocation.json", dict(launch, argv=["codex", "exec"]))
-        write_json(
-            run / "trace/permissions.json",
-            dict(
-                receipts=[dict(model=ASTRA, effort="high", tier=None)],
-                violations=[],
-                failures=[],
-                service_tier=None,
-            ),
-        )
+        self.launch("codex", ASTRA, "high")
+        write_json(run / "verification.json", self.verification)
         write_json(
             run / "trace/decisions.json",
             dict(
@@ -89,8 +75,51 @@ class Admission(unittest.TestCase):
             run / "trace/target_costs.json",
             dict(online_ns=100 * 10**9, tools=[dict(call=1, start_ns=100 * 10**9 - 1, duration_ns=0)]),
         )
-        write_json(run / "score.json", dict(progress=0.4))
+        write_json(run / "score.json", dict(progress=0.39))
         self.budget(2 * 10**9)
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root.parent, text=True).strip()
+
+    def commit(self):
+        self.git("add", "tasks")
+        self.git("commit", "-qm", "Task")
+        self.sha = snapshot(self.task)
+
+    def launch(self, agent, model, effort):
+        launch = dict(agent=agent, model=model, effort=effort)
+        write_json(
+            self.run / "entry.json",
+            dict(self.entry, **launch, role="live", fast=False, version_cli="fixture", git_commit=self.sha),
+        )
+        from simple_rua.agents import HARNESSES
+
+        flags = [agent, "--model", HARNESSES[agent].evaluation_model(model)]
+        if effort:
+            flags.extend(["--effort", effort])
+        write_json(self.run / "trace/invocation.json", dict(launch, argv=flags))
+        write_json(
+            self.run / "trace/permissions.json",
+            dict(
+                harness=agent,
+                receipts=[dict(model=model, effort=effort, tier=None, request="one")],
+                violations=[],
+                failures=[],
+                service_tier=None,
+            ),
+        )
+
+    def packet(self):
+        receipt = evaluation(self.run, self.entry)
+        check_evaluation(self.task, receipt)
+        select(self.task, receipt["id"])
+        self.task = load(self.task.path)
+        return submission(receipt, self.verification, self.entry)
+
+    def cli(self, *args):
+        return subprocess.check_output(
+            [sys.executable, "-IB", "-m", "gib.cli", *args], cwd=self.root.parent, text=True
+        )
 
     def budget(self, ns):
         write_json(
@@ -114,7 +143,7 @@ class Admission(unittest.TestCase):
         )
 
     def test_exact_limits_and_release(self):
-        result = submission(self.run, self.verification, self.entry)
+        result = self.packet()
         self.assertGreater(result["evaluation"]["timing"]["reference_ns"], 100 * 10**9)
         write_json(self.task.path / "submission.json", result)
         self.assertEqual(freeze(self.root)["tasks"], [check_packet(self.task)])
@@ -123,53 +152,72 @@ class Admission(unittest.TestCase):
             check_packet(self.task)
 
     def test_pack_freeze_and_dispatch_without_live_model(self):
-        import subprocess
-        import sys
+        from contextlib import nullcontext
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from gib.registry.evidence import identity
+        from gib.evaluator.flow import dispatch
         from gib.registry.release import run_suite
 
         task = self.task.path
         (task / "score.py").write_text(
             "def score(record,goals): return dict(progress=record.last['progress'])"
         )
+        self.commit()
         entry = identity(self.task, digest())
         write_json(self.run / "verification.json", dict(self.verification, **entry))
         launch = self.run / "entry.json"
-        write_json(launch, dict(read(launch), **entry))
+        write_json(launch, dict(read(launch), **entry, git_commit=self.sha))
         write_json(self.run / "goals.json", {"final": {}})
-        (self.run / "frames.jsonl").write_text('{"tick":0,"progress":0.4}\n')
+        (self.run / "frames.jsonl").write_text('{"tick":0,"progress":0.39}\n')
 
-        def cli(*args):
-            return subprocess.check_output(
-                [sys.executable, "-IB", "-m", "gib.cli", *args], cwd=self.run.parent, text=True
+        # Only the GPU and model are replaced. Exercise real scoring and receipt creation.
+        live = SimpleNamespace(cmd="eval", git_commit=self.sha, verification=self.run)
+        prepared = SimpleNamespace(digest=self.task.digest())
+        with (
+            patch("gib.evaluator.flow.prepare", return_value=nullcontext(prepared)),
+            patch("gib.evaluator.flow.run_episode") as run,
+        ):
+            dispatch(live, self.task, self.run, digest())
+            run.assert_called_once_with(
+                self.run, prepared, dict(entry, role="live", git_commit=self.sha), live=live
             )
-
-        cli("pack", task, "--run", self.run)
-        cli("check", task, "--submission")
-        release = Path(cli("freeze", "--root", self.root).strip().splitlines()[-1])
-        args = SimpleNamespace(release=release, root=self.root, fast=True, model=ASTRA)
+        receipt = read(self.run / "evaluation.json")
+        self.assertTrue(read(self.run / "report.json")["eligible"])
+        self.assertEqual(receipt["git_commit"], self.sha)
+        self.assertEqual(receipt["id"], self.run.name)
+        self.assertEqual(receipt["run_key"], run_key(receipt))
+        self.cli("pack", task, "--run", self.run)
+        self.cli("check", task, "--submission")
+        release = Path(self.cli("freeze", "--root", self.root).strip().splitlines()[-1])
+        session = Session("claude", OPUS, "high", False)
+        args = SimpleNamespace(release=release, root=self.root, session=session)
         output = self.run / "suite"
         output.mkdir()
 
-        def evaluate(argv, *, stdout, check):
+        actual = subprocess.run
+        launches = []
+
+        def evaluate(argv, **kwargs):
+            if argv[0] == "git":
+                return actual(argv, **kwargs)
+            launches.append(argv)
+            stdout, check = kwargs["stdout"], kwargs["check"]
             self.assertTrue(check)
-            self.assertEqual(argv[4:], ["eval", str(task), "--model", ASTRA, "--fast"])
+            self.assertEqual(argv[4:], ["eval", str(task), *session.flags()])
             print(self.run, file=stdout)
             write_json(self.run / "report.json", dict(valid=True))
 
-        with patch("subprocess.run", side_effect=evaluate) as process:
+        with patch("subprocess.run", side_effect=evaluate):
             run_suite(args, output)
             self.assertEqual(read(output / "results.json")[0]["task"], self.task.id)
             write_json(release, dict(read(release), platform_sha256="0" * 64))
             with self.assertRaisesRegex(ValueError, "platform_sha256"):
                 run_suite(args, output)
-            process.assert_called_once()
+            self.assertEqual(len(launches), 1)
 
     def test_renderer_is_mandatory(self):
-        packet = submission(self.run, self.verification, self.entry)
+        packet = self.packet()
         self.assertEqual(packet["renderer"], "IsaacSimRTX")
         for change in (
             {"renderer": "SensorCamera"},
@@ -183,17 +231,19 @@ class Admission(unittest.TestCase):
                 check_packet(self.task)
 
     def test_ineligible(self):
-        for progress in [0.4000001, 0.999]:
+        for progress in [0.4, 0.4000001, 0.999]:
             write_json(self.run / "score.json", dict(progress=progress))
             with self.assertRaises(ValueError):
-                submission(self.run, self.verification, self.entry)
+                self.packet()
         write_json(self.run / "score.json", dict(progress=0))
         self.budget(2 * 10**9 + 1)
         self.assertFalse(validate_live(self.run, self.entry)["valid"])
 
     def test_custom_provider(self):
         p = self.run / "trace/invocation.json"
-        write_json(p, dict(read(p), argv=["codex", "exec", "-c", 'model_provider="fixture"']))
+        write_json(
+            p, dict(read(p), argv=["codex", "exec", "--model", ASTRA, "-c", 'model_provider="fixture"'])
+        )
         self.assertFalse(validate_live(self.run, self.entry)["eligible"])
 
     def test_fast_requires_receipt(self):
@@ -207,3 +257,135 @@ class Admission(unittest.TestCase):
         row["service_tier"] = "priority"
         write_json(p, row)
         self.assertTrue(validate_live(self.run, self.entry)["eligible"])
+
+    def test_historical_opus_and_pr_on_base(self):
+        """The static job runs base code, with only tasks restored from the head."""
+        self.launch("claude", OPUS, "high")
+        folder = self.task.path
+        evaluated = self.sha
+        old = evaluation(self.run, self.entry)
+        write_json(self.run / "evaluation.json", old)
+        self.assertEqual(old["label"], "Opus-5.6 High x Claude Code")
+        (folder / "wood.bin").write_bytes(b"updated asset")
+        (folder / "README.md").write_text("A different finish")
+        cfg = folder / "task.toml"
+        cfg.write_text(cfg.read_text().replace("= 100", "= 25"))
+        self.commit()
+        current = load(folder)
+        verify = self.run.parent / "updated"
+        verify.mkdir()
+        entry = identity(current, digest())
+        write_json(verify / "verification.json", dict(self.verification, **entry))
+        self.cli("submit", folder, "--eval", self.run.name, "--verification", verify)
+        current = load(folder)
+        self.assertEqual(current.evaluation, self.run.name)
+        self.assertEqual(current.digest(), entry["task_sha256"])
+        self.assertNotEqual(current.digest(), old["task_sha256"])
+        self.assertEqual(old["git_commit"], evaluated)
+        self.assertEqual(check_packet(current)["time_limit_s"], 25)
+        self.assertEqual(old["time_limit_s"], 100)
+        self.assertEqual(old["timing"]["script_ns"], 2_000_000_000)
+        self.assertEqual(read(folder / "submission.json")["evaluation"], old)
+        self.commit()
+        head = self.sha
+        self.git("checkout", "--detach", "-q", self.base)
+        self.git("restore", "--source", head, "--worktree", "--", "tasks")
+        with self.assertRaisesRegex(ValueError, "PR history"):
+            check_packet(current)
+        validator = Path(__file__).resolve().parents[1] / "scripts/check-pr.py"
+        subprocess.check_output([sys.executable, "-IB", validator, self.base, head], cwd=self.root.parent)
+
+    def test_dirty_before_eval(self):
+        from unittest.mock import patch
+
+        from gib.cli import main
+
+        (self.root.parent / "notes.txt").write_text("other work")
+        self.assertEqual(snapshot(self.task), self.sha)
+        for name in ("score.py", "scene.py", "images/final.png", "asset.bin", "sim/extra.dat"):
+            path = self.task.path / name
+            path.parent.mkdir(exist_ok=True)
+            old = path.read_bytes() if path.exists() else None
+            path.write_bytes(b"changed")
+            with (
+                patch.object(sys, "argv", ["gib", "eval", str(self.task.path)]),
+                patch("gib.evaluator.flow.dispatch") as start,
+                self.assertRaisesRegex(ValueError, "Commit"),
+            ):
+                main()
+            start.assert_not_called()
+            if old is None:
+                path.unlink()
+            else:
+                path.write_bytes(old)
+        self.git("checkout", "-q", "--detach", self.base)
+        self.git("restore", "--source", self.sha, "--worktree", "--", "tasks")
+        with self.assertRaisesRegex(ValueError, "Commit"):
+            snapshot(self.task)
+
+    def test_key_commit_and_selection(self):
+        packet = self.packet()
+        receipt = packet["evaluation"]
+        self.assertEqual(receipt["label"], "Astra-6.3 High x Codex")
+        for change in [dict(progress=0.3), dict(git_commit=self.base), dict(id="other")]:
+            with self.assertRaisesRegex(ValueError, "key"):
+                check_evaluation(self.task, dict(receipt, **change))
+        for change in [
+            dict(progress=0.4),
+            dict(agent="opencode"),
+            dict(effort="medium"),
+            dict(task_sha256="e" * 64),
+            dict(git_commit=self.base),
+            dict(time_limit_s=101),
+            dict(script_budget_ns=0),
+            dict(valid=False),
+        ]:
+            other = dict(receipt, **change)
+            other["run_key"] = run_key(other)
+            with self.assertRaises(ValueError):
+                check_evaluation(self.task, other)
+        write_json(self.task.path / "submission.json", packet)
+        select(self.task, "another")
+        with self.assertRaisesRegex(ValueError, "select"):
+            check_packet(load(self.task.path))
+
+    def test_profiles_are_not_the_runtime_registry(self):
+        from gib.agents import resolve
+        from gib.cli import parser
+
+        for flags, agent, model, effort, admitted in [
+            ([], "codex", ASTRA, "high", True),
+            (["--profile", "opus-high"], "claude", OPUS, "high", True),
+            (["--model", OPUS], "claude", OPUS, "high", True),
+            (["--agent", "agy", "--model", "Gemini"], "agy", "Gemini", None, False),
+            (["--agent", "opencode", "--model", "example/vision"], "opencode", "example/vision", None, False),
+            (["--agent", "claude", "--effort", "low"], "claude", OPUS, "low", False),
+            (["--agent", "codex", "--model", "other"], "codex", "other", "high", False),
+        ]:
+            with self.subTest(agent=agent, flags=flags):
+                session = resolve(parser().parse_args(["eval", "task", *flags]))
+                self.assertEqual(session, Session(agent, model, effort, False))
+                self.assertEqual(session, resolve(parser().parse_args(["suite", "file", *session.flags()])))
+                self.launch(agent, model, effort)
+                result = validate_live(self.run, self.entry)
+                self.assertTrue(result["valid"])
+                self.assertEqual(result["eligible"], admitted)
+        for flags in [
+            ["--agent", "agy"],
+            ["--agent", "opencode", "--model", "abc"],
+            ["--profile", "opus-high", "--fast"],
+            ["--profile", "astra-high", "--agent", "claude"],
+        ]:
+            with self.assertRaises(ValueError):
+                resolve(parser().parse_args(["eval", "task", *flags]))
+
+    def test_local_evidence_is_rechecked(self):
+        write_json(self.run / "evaluation.json", evaluation(self.run, self.entry))
+        (self.run / "frames.jsonl").write_text("edited")
+        with self.assertRaises(subprocess.CalledProcessError) as result:
+            subprocess.check_output(
+                [sys.executable, "-IB", "-m", "gib.cli", "submit", self.task.path, "--eval", self.run.name],
+                cwd=self.root.parent,
+                stderr=subprocess.STDOUT,
+            )
+        self.assertIn(b"Local evidence differs", result.exception.output)

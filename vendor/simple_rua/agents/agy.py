@@ -12,9 +12,42 @@ class Antigravity(Harness):
     name = "agy"
     session_env = ("AGY_USE_LOGIN", "SSH_TTY", "GEMINI_API_KEY")
 
+    audited = True
+
+    def configure_evaluation(self, launch):
+        if launch.image_delivery == "read_file":
+            self.evaluation.allowed = ("read_file",)
+        return launch
+
+    def observe_evaluation(self, event, stamp):
+        ev = self.evaluation
+        if event.get("step_update", {}).get("step_type") == "agent_response":
+            ev.changed()
+        step = event.get("step_update", {})
+        if step.get("step_type") == "tool":
+            tool = step.get("tool_name")
+            if tool == "read_file":
+                if step["state"] in ("ACTIVE", "DONE"):
+                    ev.native(tool, step["step_index"], step["state"] == "ACTIVE", stamp)
+            else:
+                ev.check_tool(tool, "mcp_robot_")
+
+    def receipts(self, timed_out):
+        permissions = self.evaluation.trace / "permissions.jsonl"
+        if permissions.exists():
+            for line in permissions.read_text().splitlines():
+                rule = json.loads(line)
+                if rule["decision"] == "deny":
+                    self.evaluation.violations.add(rule["name"])
+        return super().receipts(timed_out)
+
     @classmethod
     def model_requests(cls, trace):
-        # The CLI exposes response steps, not HTTP dispatch/first-token times.
+        if (trace / "agy-provider.jsonl").is_file():
+            from .transport import requests
+            yield from requests(trace, cls.name)
+            return
+        # Account mode exposes completed, timed steps through the CLI itself.
         seen = {}
         model = None
         with (trace / cls.trace_name).open() as stream:
@@ -34,7 +67,12 @@ class Antigravity(Harness):
                     continue
                 seen[key] = usage
                 complete = {"input_tokens", "output_tokens"} <= usage.keys()
-                yield ModelRequest(key, points={"receipt": row["mono_ns"]}, usage=usage,
+                interval = {}
+                if "duration_seconds" in step:
+                    end = row["mono_ns"]
+                    interval = dict(start_ns=end-round(step["duration_seconds"] * 1e9), end_ns=end,
+                                    timing_source="agy.agent_response")
+                yield ModelRequest(key, **interval, points={"receipt": row["mono_ns"]}, usage=usage,
                                    model=model, status="completed" if complete else "partial")
 
     @classmethod
@@ -89,11 +127,12 @@ class Antigravity(Harness):
         else:
             settings.write_text(json.dumps(dict(modelProvider="gemini",permissions=permissions),indent=2))
         if tools and not login:
-            from .gemini import relay
-            env.update(self.stack.enter_context(relay(self.out, tools, test_url)))
+            from .gemini import provider
+            prompt = opening.prompt(attachments=True)
+            env.update(provider(self, opening))
         argv = ["agy", "--no-server", "--agent", "robot", "--model", self.model, "--disable-slash-commands",
                 "--output-format", "stream-json", "-p", prompt]
-        return Launch(argv, env, "read_file" if login else "robot_paths")
+        return Launch(argv, env, "read_file" if login else "attachments")
 
     @staticmethod
     def submitted(event):

@@ -42,33 +42,39 @@ def select(packet):
 
 def requests(trace, messages):
     """Join by provider request ID only. Never infer dispatch from tokens or receipt times."""
+    path = trace / "claude-timing.jsonl"
+    if path.exists():
+        with path.open() as stream:
+            yield from join(messages, map(json.loads, stream))
+    else:
+        yield from join(messages, ())
+
+
+def join(messages, batches):
     by_id = {}
     for record in messages:
         if record["id"] in by_id:
             raise ValueError("Duplicate Claude request ID")
         by_id[record["id"]] = record
-    path = trace / "claude-timing.jsonl"
     spans, failures = {}, {}
-    if path.exists():
-        with path.open() as stream:
-            for line in stream:
-                batch = json.loads(line)
-                offset = batch["mono_ns"] - batch["wall_ns"]
-                for row in batch["records"]:
-                    if "span" not in row:
-                        failures[row["id"]] = row["status"], row["at"] + offset
-                        continue
-                    key = row["id"] or f'{row["trace"]}/{row["span"]}'
-                    if key in spans and spans[key][0] != row:
-                        raise ValueError(f"Conflicting Claude spans for {key}")
-                    spans.setdefault(key, (row, offset))
-
+    for batch in batches:
+        offset = batch["mono_ns"] - batch["wall_ns"]
+        for row in batch["records"]:
+            if "span" not in row:
+                failures[row["id"]] = row["status"], row["at"] + offset
+                continue
+            key = row["id"] or f'{row["trace"]}/{row["span"]}'
+            if key in spans and spans[key][0] != row:
+                raise ValueError(f"Conflicting Claude spans for {key}")
+            spans.setdefault(key, (row, offset))
     for key, (row, offset) in spans.items():
         # A span with no matching stream may be a background request or a
         # response cut off before the assistant emitted a provider ID.
         record = by_id.setdefault(key, dict(id=key, points={}, status="unlinked_span"))
         record.update(start_ns=row["start"] + offset, end_ns=row["end"] + offset,
                       timing_source="claude_code.llm_request")
+        if row["model"] and record.get("model", row["model"]) != row["model"]:
+            raise ValueError("Conflicting Claude response and span models")
         record.setdefault("model", row["model"])
         for i, stamp in enumerate(row["attempts"], 1):
             record["points"][f"attempt_{i}"] = stamp + offset

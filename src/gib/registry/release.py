@@ -3,14 +3,64 @@
 import re
 from pathlib import Path
 
-from gib.protocol import EVIDENCE, POLICY, RELEASE, SUBMISSION
-from gib.registry import load
+from gib.protocol import EVALUATION, EVIDENCE, POLICY, RELEASE, SUBMISSION
+from gib.registry import load, run_id
 from gib.registry.branch import digest
-from gib.registry.evidence import ASTRA, PROTOCOL, RENDERER, read, require_match
+from gib.registry.evidence import ADMISSION, PROTOCOL, RENDERER, read, require_match, run_key
+from gib.registry.history import committed
 from gib.validation.scoring import difficulty, value
 
 
-def check_packet(task):
+def check_evaluation(task, result, *, head="HEAD"):
+    run_id(result["id"])
+    if result["run_key"] != run_key(result):
+        raise ValueError("Evaluation key mismatch")
+    revision = committed(task, result["git_commit"], head=head)
+    patch = revision.pop("patch_sha256")
+    if patch and result["simulator_sha256"] != patch:
+        raise ValueError("Wrong historical simulation patch")
+    limit = revision["time_limit_s"]
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("Invalid historical time limit")
+    budget = limit * 20_000_000
+    label = ADMISSION.get((result["agent"], result["model"], result["effort"]))
+    if not label or not difficulty(result):
+        raise ValueError("Need Astra-6.3 High x Codex or Opus-5.6 High x Claude Code with progress < 0.4")
+    require_match(
+        result,
+        dict(
+            revision,
+            schema=EVALUATION,
+            protocol=PROTOCOL,
+            simulator="newton",
+            renderer=RENDERER,
+            wrist_protection=POLICY,
+            eligible=True,
+            valid=True,
+            custom_provider=False,
+            label=label,
+            script_budget_ns=budget,
+        ),
+    )
+    timing = result["timing"]
+    if (
+        type(result["fast"]) is not bool
+        or not 0 <= timing["script_ns"] <= budget
+        or not 0 <= timing["online_ns"] <= limit * 10**9
+        or not 0 <= timing["extra_ns"] <= timing["script_ns"]
+        or timing["reference_ns"] != timing["online_ns"] + timing["extra_ns"]
+    ):
+        raise ValueError("Invalid clock or script budget")
+    if result["fast"] and (result["agent"] != "codex" or result["service_tier"] not in ("fast", "priority")):
+        raise ValueError("Missing Fast tier confirmation")
+    if set(EVIDENCE) != result["sha256"].keys():
+        raise ValueError("Incomplete evidence index")
+    for h in [result["platform_sha256"], result["simulator_sha256"], *result["sha256"].values()]:
+        if not re.fullmatch("[0-9a-f]{64}", h):
+            raise ValueError("Invalid SHA-256")
+
+
+def check_packet(task, *, head="HEAD"):
     row = read(task.path / "submission.json")
     base = digest()
     if task.branch and task.branch["base_sha256"] != base:
@@ -32,34 +82,18 @@ def check_packet(task):
             time_limit_s=task.time_limit_s,
         ),
     )
-    if row["reference"] != [1.0, 1.0] or not 0 <= row["partial"]["initial"] < value(row["partial"]) < 1:
-        raise ValueError("Expected partial progress and two full references")
-    result = row["evaluation"]
-    require_match(
-        result,
-        dict(
-            model=ASTRA,
-            effort="high",
-            eligible=True,
-            valid=True,
-            custom_provider=False,
-            script_budget_ns=task.budget_ns,
-        ),
-    )
     if (
-        not difficulty(result)
-        or type(result["fast"]) is not bool
-        or not 0 <= result["timing"]["script_ns"] <= task.budget_ns
-        or not 0 <= result["timing"]["online_ns"] <= task.time_limit_s * 10**9
+        len(row["reference"]) != 2
+        or any(value({"progress": x}) != 1 for x in row["reference"])
+        or not 0 <= row["partial"]["initial"] < value(row["partial"]) < 1
     ):
-        raise ValueError("Invalid progress, clock or script budget")
-    if result["fast"] and result["service_tier"] not in ("fast", "priority"):
-        raise ValueError("Missing Fast tier confirmation")
-    if set(EVIDENCE) != row["sha256"].keys():
-        raise ValueError("Incomplete evidence index")
-    for h in [row["platform_sha256"], *row["sha256"].values()]:
-        if not re.fullmatch("[0-9a-f]{64}", h):
-            raise ValueError("Invalid SHA-256")
+        raise ValueError("Expected partial progress and two full references")
+    if not re.fullmatch("[0-9a-f]{64}", row["platform_sha256"]):
+        raise ValueError("Invalid SHA-256")
+    result = row["evaluation"]
+    if task.evaluation != result["id"]:
+        raise ValueError("submission.evaluation does not select this run")
+    check_evaluation(task, result, head=head)
     return {
         key: row[key]
         for key in ("task", "version", "station", "time_limit_s", "task_sha256", "simulator_sha256")
@@ -103,11 +137,8 @@ def run_suite(args, out):
             "gib.cli",
             "eval",
             str(args.root / task_id),
-            "--model",
-            args.model,
+            *args.session.flags(),
         ]
-        if args.fast:
-            cmd.append("--fast")
         log = out / (task_id + ".log")
         print(task_id, log, flush=True)
         with log.open("x") as stream:

@@ -14,10 +14,48 @@ class Claude(Harness):
     events = staticmethod(stream_json_events)
     submitted = staticmethod(stream_json_submitted)
 
+    audited = True
+
+    @classmethod
+    def check_launch(cls, argv, model, effort):
+        super().check_launch(argv, model, effort)
+        if argv[argv.index("--effort") + 1] != effort:
+            raise ValueError("Incorrect Claude effort")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.timing_events = []
+
+    def live_requests(self):
+        from .claude_timing import join
+        return join(self.parse(self.timing_events), self.evaluation.batches)
+
+    def observe_evaluation(self, event, stamp):
+        ev = self.evaluation
+        kind = event.get("type")
+        if kind == "assistant":
+            # Exclude text, tool input and images from the online clock's working set.
+            msg = event["message"]
+            native = dict(event, message={k: msg[k] for k in ("id","model","usage") if k in msg})
+        elif (event.get("status") == "requesting" or kind == "stream_event"
+              and event["event"]["type"] in ("message_start", "message_delta", "message_stop")):
+            native = event
+        else:
+            return
+        with ev.condition:
+            self.timing_events.append(dict(mono_ns=stamp, event=native))
+            ev.changed()
+        if kind == "assistant":
+            for block in event["message"]["content"]:
+                if block["type"] in ("tool_use", "server_tool_use"):
+                    ev.check_tool(block.get("name"), "mcp__robot__")
+
     def instrument(self, launch):
         from simple_rua.recording.otlp import collector
         from .claude_timing import select
-        url = self.stack.enter_context(collector(self.out / "trace/claude-timing.jsonl", select))
+        evidence = getattr(self, "evaluation", None)
+        url = self.stack.enter_context(collector(self.out / "trace/claude-timing.jsonl", select,
+                                               receive=evidence.receive if evidence else None))
         launch.env.update(CLAUDE_CODE_ENABLE_TELEMETRY="1", CLAUDE_CODE_ENHANCED_TELEMETRY_BETA="1",
                           OTEL_METRICS_EXPORTER="none", OTEL_TRACES_EXPORTER="otlp", OTEL_LOGS_EXPORTER="otlp",
                           OTEL_EXPORTER_OTLP_PROTOCOL="http/json",
@@ -44,82 +82,85 @@ class Claude(Harness):
 
     @classmethod
     def messages(cls, trace):
+        with (trace / cls.trace_name).open() as stream:
+            yield from cls.parse(map(json.loads, stream))
+
+    @classmethod
+    def parse(cls, rows):
         # Join stream events to assistant blocks by message ID, without guessing
         # a dispatch time or attributing a cut-off turn to the previous request.
         records = {}
         pending, unassigned = [], []
         deltas = {"text_delta": ("text", "text"), "input_json_delta": ("arguments", "partial_json"),
                   "thinking_delta": ("thinking", "thinking")}
-        with (trace / cls.trace_name).open() as stream:
-            for line in stream:
-                row = json.loads(line)
-                native, stamp = row["event"], row["mono_ns"]
-                if (native.get("type") == "system" and native.get("subtype") == "status"
-                        and native.get("status") == "requesting"):
-                    pending.append(stamp)
+        for row in rows:
+            native, stamp = row["event"], row["mono_ns"]
+            if (native.get("type") == "system" and native.get("subtype") == "status"
+                    and native.get("status") == "requesting"):
+                pending.append(stamp)
+                continue
+            if native.get("type") == "stream_event":
+                event = native["event"]
+                kind = event["type"]
+                if kind not in ("message_start", "message_delta", "message_stop", "content_block_delta"):
                     continue
-                if native.get("type") == "stream_event":
-                    event = native["event"]
-                    kind = event["type"]
-                    if kind not in ("message_start", "message_delta", "message_stop", "content_block_delta"):
-                        continue
-                    msg = event.get("message", {})
-                    key = native.get("api_message_id") or msg.get("id")
-                elif native.get("type") == "assistant":
-                    msg = native["message"]
-                    key = msg.get("id") or native.get("request_id")
-                    kind = "failed" if native.get("is_api_error_message") else "assistant"
-                else:
-                    continue
-                if not key:
-                    continue
-                if key not in records:
-                    points = {"receipt": stamp}
-                    # The single-session status is an outer CLI marker. It has
-                    # no request ID, so never use it if the ordering is ambiguous.
-                    if not native.get("parent_tool_use_id"):
-                        if len(pending) == 1:
-                            points["sampling_start"] = pending[0]
-                        else:
-                            unassigned.extend(pending)
-                        pending.clear()
-                    records[key] = dict(id=key, points=points, usage={})
-                record = records[key]
-                if native.get("request_id"):
-                    record["id"] = native["request_id"]
-                if kind in ("message_stop", "failed") and "sampling_start" in record["points"]:
-                    record["points"]["sampling_end"] = stamp
-                if native.get("ttft_ms") is not None:
-                    record["ttft_ms"] = int(native["ttft_ms"])
-                if kind == "message_stop":
-                    record["points"]["stop"] = stamp
-                    if "delta" in record["points"] and "input_tokens" in record["usage"]:
-                        record["status"] = "completed"
-                elif kind == "failed":
-                    record["points"]["failed"] = stamp
-                    record["status"] = "failed"
-                elif kind == "content_block_delta":
-                    delta = event["delta"]
-                    name, field = deltas.get(delta["type"], (None, None))
-                    if name and delta.get(field):
-                        record["points"].setdefault(name, stamp)
-                elif kind == "message_delta":
-                    # Usage deltas are cumulative. Never sum snapshots for a single message.
-                    values = cls.counters(event.get("usage") or {})
-                    if values:
-                        record["usage"].update(values)
-                        record["points"]["usage"] = stamp
-                        if "output_tokens" in values:
-                            record["points"]["delta"] = stamp
-                else:
-                    if msg.get("model"):
-                        record["model"] = msg["model"]
-                    values = cls.counters(msg.get("usage") or {})
-                    if values and "delta" not in record["points"]:
-                        # Preserve legacy snapshots for investigation only. They
-                        # cannot qualify as completed without a cumulative delta.
-                        record["usage"].update(values)
-                        record["points"]["usage"] = stamp
+                msg = event.get("message", {})
+                key = native.get("api_message_id") or msg.get("id")
+            elif native.get("type") == "assistant":
+                msg = native["message"]
+                key = msg.get("id") or native.get("request_id")
+                kind = "failed" if native.get("is_api_error_message") else "assistant"
+            else:
+                continue
+            if not key:
+                continue
+            if key not in records:
+                points = {"receipt": stamp}
+                # The single-session status is an outer CLI marker. It has
+                # no request ID, so never use it if the ordering is ambiguous.
+                if not native.get("parent_tool_use_id"):
+                    if len(pending) == 1:
+                        points["sampling_start"] = pending[0]
+                    else:
+                        unassigned.extend(pending)
+                    pending.clear()
+                records[key] = dict(id=key, points=points, usage={})
+            record = records[key]
+            if native.get("request_id"):
+                record["id"] = native["request_id"]
+            if kind in ("message_stop", "failed") and "sampling_start" in record["points"]:
+                record["points"]["sampling_end"] = stamp
+            if native.get("ttft_ms") is not None:
+                record["ttft_ms"] = int(native["ttft_ms"])
+            if kind == "message_stop":
+                record["points"]["stop"] = stamp
+                if "delta" in record["points"] and "input_tokens" in record["usage"]:
+                    record["status"] = "completed"
+            elif kind == "failed":
+                record["points"]["failed"] = stamp
+                record["status"] = "failed"
+            elif kind == "content_block_delta":
+                delta = event["delta"]
+                name, field = deltas.get(delta["type"], (None, None))
+                if name and delta.get(field):
+                    record["points"].setdefault(name, stamp)
+            elif kind == "message_delta":
+                # Usage deltas are cumulative. Never sum snapshots for a single message.
+                values = cls.counters(event.get("usage") or {})
+                if values:
+                    record["usage"].update(values)
+                    record["points"]["usage"] = stamp
+                    if "output_tokens" in values:
+                        record["points"]["delta"] = stamp
+            else:
+                if msg.get("model"):
+                    record["model"] = msg["model"]
+                values = cls.counters(msg.get("usage") or {})
+                if values and "delta" not in record["points"]:
+                    # Preserve legacy snapshots for investigation only. They
+                    # cannot qualify as completed without a cumulative delta.
+                    record["usage"].update(values)
+                    record["points"]["usage"] = stamp
         yield from records.values()
         for stamp in unassigned + pending:
             yield dict(id=f"requesting-{stamp}", points={"sampling_start": stamp})

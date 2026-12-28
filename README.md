@@ -44,7 +44,7 @@ Both stations use **Newton** for physics and **Isaac Sim RTX** for rendering. Yo
 - **The image matters.** The goal shows a shape, arrangement or spatial relationship that would be difficult to specify precisely in words alone.
 - **The robot can solve it.** Your reference solution scores **1.0 twice** using only public robot commands.
 - **Progress is measurable.** A reachable intermediate state earns meaningful partial credit.
-- **The task is challenging.** One validated run with **GPT-6.3 Astra High** or **Claude Opus 5.6 High** scores **below 0.4** before rounding.
+- **The task is challenging.** One validated run with **Astra-6.3 High x Codex** or **Opus-5.6 High x Claude Code** scores **below 0.4** before rounding.
 
 [View the full submission checklist](CONTRIBUTING.md#checklist-before-submission) · [Check current model support](CONTRIBUTING.md#model-evaluation)
 
@@ -83,30 +83,32 @@ gib verify tasks/my_task
 
 Verification rebuilds the images, checks the live starting frame, runs the reference twice and tests for partial credit. Inspect the videos and test a plausible wrong result against your scorer.
 
-The current CLI supports Astra High submissions. Install and authenticate a compatible Codex CLI with access to Astra High. The script sandbox requires Linux Landlock and Python 3.12 at `/usr/bin/python3`.
-
-Set `VERIFY_DIR` to the directory printed by `gib verify`. Run the setup script once per installation. **The evaluation command uses your model quota.** Add `--fast` to enable Fast mode.
+Install one of the [supported agent CLIs](CONTRIBUTING.md#model-evaluation). The script sandbox requires Linux Landlock and Python 3.12 at `/usr/bin/python3`. Set `VERIFY_DIR` to the folder printed by `gib verify`. Run the setup script once, then commit your task before using model quota.
 
 ```bash
 bash scripts/setup-agent.sh
-gib eval tasks/my_task --verification "$VERIFY_DIR"
+git add tasks/my_task
+git commit -m "Prepare my_task for evaluation"
+gib eval tasks/my_task --profile astra-high --verification "$VERIFY_DIR"
 ```
 
-Set `RUN_DIR` to the directory printed by `gib eval`. Review `report.json`, `score.json` and `video/scene.mp4` before packaging.
+Use `--profile opus-high` for Claude Code. You can also [evaluate Gemini and OpenCode](CONTRIBUTING.md#model-evaluation).
+
+Pick one qualifying run. Set `EVAL_ID` to its folder name under `output/`.
 
 ```bash
-gib pack tasks/my_task --run "$RUN_DIR"
+gib submit tasks/my_task --eval "$EVAL_ID"
 gib check tasks/my_task --submission
 ```
 
-Include only `tasks/my_task/` with its generated `submission.json` in the pull request. Commit the initial and goal PNGs. Keep videos, raw runs, model traces and credentials out of Git. No video links are required.
+You can keep improving the task after the evaluation. The selected run stays tied to its Git commit. The reference and image checks apply to the task you submit. Keep that commit in the PR history and include only `tasks/my_task/` with its images, `task.toml` and generated `submission.json`. Keep videos and raw runs local.
 
 </details>
 
 <details>
 <summary><strong>Replay or rescore a saved run</strong></summary>
 
-Use the same task revision and set `RUN_DIR` to the saved evaluation directory. Neither command calls the model.
+Check out the commit recorded in `evaluation.json` and set `RUN_DIR` to the saved evaluation directory. Neither command calls the model.
 
 ```bash
 gib rescore tasks/my_task --run "$RUN_DIR"

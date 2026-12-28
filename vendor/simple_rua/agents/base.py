@@ -97,6 +97,8 @@ class Harness(ABC):
     model_required = True
     session_env = ()
     efforts = ()
+    audited = False
+    fast_tier = False
 
     def __init__(self, out: Path, model: str | None, effort: str | None, *, stack: ExitStack, test_url=None, cli_path=None):
         if test_url is not None:
@@ -151,6 +153,45 @@ class Harness(ABC):
     def submitted(event):
         """True only for an explicit final submission. Otherwise use successful process exit."""
         return False
+
+    @staticmethod
+    def evaluation_model(model):
+        return model
+
+    def configure_evaluation(self, launch):
+        return launch
+
+    def observe_evaluation(self, event, stamp):
+        """Check native tool use and signal new evidence to the session."""
+        raise NotImplementedError
+
+    def live_requests(self):
+        trace = self.evaluation.trace
+        if (trace / self.trace_name).is_file():
+            yield from self.model_requests(trace)
+
+    @staticmethod
+    def ready(requests, through_ns, final):
+        from simple_rua.recording.decisions import MissingEvidence
+        if all(r.status == "completed" for r in requests):
+            return True
+        if final or any(r.status in ("cancelled", "failed") for r in requests):
+            raise MissingEvidence("Missing or failed provider request")
+        return False
+
+    def receipts(self, timed_out):
+        ev = self.evaluation
+        requests = ev.requests()
+        if (not requests or ev.inflight or any(
+                r.status != "completed" or r.start_ns is None or r.end_ns is None for r in requests)):
+            ev.failures.add("incomplete_telemetry")
+        return [dict(request=r.id, model=r.model, effort=self.effort, effort_source="invocation",
+                     tier=None, timing_source=r.timing_source) for r in requests if r.status == "completed"]
+
+    @classmethod
+    def check_launch(cls, argv, model, effort):
+        if argv[0] != cls.name or argv[argv.index("--model") + 1] != cls.evaluation_model(model):
+            raise ValueError("Wrong CLI or model in invocation")
 
     def instrument(self, launch: Launch) -> Launch:
         """Optional per-session timing, independent of the benchmark."""

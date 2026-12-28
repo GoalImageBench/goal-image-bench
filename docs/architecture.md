@@ -11,7 +11,7 @@ One task folder is the unit of contribution, validation and versioning. A checko
 | `src/gib/runtime` | Compile rigid and flexible geometry, create Newton models and apply fixed controllers |
 | `src/gib/validation` | Compare images, read privileged records and check progress |
 | `src/gib/evaluator` | Orchestrate reference, model and replay through the same controller, audit and timing path |
-| `src/gib/agents` | Restricted script environment and a trusted client that reissues frozen public actions |
+| `src/gib/agents` | Agent session selection, native evidence checks, restricted scripts and a client for frozen public actions |
 | `vendor/` | Pinned robot descriptions, SimpleRUA transport, scheduling and native CLI integration |
 
 ## Execution boundary
@@ -34,7 +34,33 @@ During a rewindable live evaluation the driver may advance physics, render and e
 
 The evaluator supplies the goals in manifest order, then the actual initial camera observation, with public calibration and robot information. It owns the evaluation clock and motions. The model's script interpreter sees its working directory and read-only observations. Scoring receives a separate copy of the state log and goal coordinates through a short-lived process. No author scoring function participates in the online controller.
 
-The task digest includes the code, assets, configuration, ordered goal list, images and any patch. The root task README and generated evidence index are excluded to avoid a self-reference. The platform identity hashes the installed source and station data. Run records include the engine versions, station, task, time limit and material identity. Use the frozen checkout and lockfile for reproduction.
+## Agent sessions
+
+`gib eval` and `gib suite` share the same session options. The evaluator asks the session to start a SimpleRUA harness. It receives request intervals and public tool calls through the same interface for every CLI. The registry applies the submission criteria after the score and the clock audit are complete. A run can be valid for research even if its model is ineligible for task admission.
+
+| Entry | Model and timing |
+|---|---|
+| `--agent codex --model gpt-6.3-astra --effort high` | `--profile astra-high` is the default. Codex supplies request spans, response events and model receipts. Only Codex supports `--fast`. |
+| `--agent claude --model claude-opus-5-6 --effort high` | `--profile opus-high` selects Claude Code. Provider request IDs link CLI output to `claude_code.llm_request` spans. The response supplies the model. The checked CLI invocation supplies effort. |
+| `--agent agy --model "$GEMINI_MODEL"` | With `GEMINI_API_KEY`, a per-run loopback relay attaches the ordered images and times the provider stream. The optional Linux SSH account mode (`AGY_USE_LOGIN=1`) uses CLI response durations and permits gated reads of the episode PNGs. |
+| `--agent opencode --model "$OPENCODE_MODEL"` | OpenCode v2 uses a private provider alias to route streaming chat completions through the timing relay. Use an [OpenCode model](https://opencode.ai/docs/console/models/) with the OpenAI-compatible chat completions endpoint as `opencode/<model>`. For another provider, set `GIB_OPENCODE_BASE_URL` to its API root, including any `/v1` suffix, and choose `provider/<model>`. Set `OPENCODE_API_KEY` for the selected endpoint if required. |
+
+The relays listen on loopback. They use a per-session token and forward generation requests to the configured endpoint. Timing records contain no request bodies or provider keys. Tool time stays on the robot clock. The validator rejects incomplete telemetry. A CLI step that includes tool execution cannot stand in for a provider interval.
+
+## Evaluation history
+
+Before starting an evaluation, the CLI compares the task inputs on disk with the blobs in Git. The digest covers code, assets, configuration, ordered goal labels, PNGs and any patch. The manifest is parsed without its `[submission]` selection. The root README, generated `submission.json` and Python caches are excluded. The separate platform identity covers the installed source and station data.
+
+Each `output/<id>/evaluation.json` records the evaluated commit, identity, engine versions, CLI, model, progress, timing and a SHA-256 index of local evidence. The run key is the SHA-256 digest of the sorted compact JSON receipt with `run_key` omitted. It detects inconsistent files. Anyone controlling the machine can generate a replacement receipt, so the digest alone cannot authenticate a provider call. Maintainers rerun tasks independently.
+
+`gib submit` reads the selected folder, recomputes its evidence and checks the original revision against Git. The public `submission.json` embeds that receipt under `evaluation` alongside the current task identity and reference checks. The same selection can be set manually in `task.toml` before calling `gib submit tasks/my_task`.
+
+```toml
+[submission]
+evaluation = "261228-114523-my_task-eval-claude-a54db23c2f10"
+```
+
+`gib pack tasks/my_task --run "$RUN_DIR"` accepts a full run path and applies the same checks. Replay and rescoring use the original task and platform revision.
 
 ## A task-specific Newton patch
 

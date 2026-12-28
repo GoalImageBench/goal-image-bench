@@ -38,7 +38,7 @@ class EvaluationTests(unittest.TestCase):
     def test_preflight_and_forbidden_native_calls(self):
         data = dict(models=[dict(slug="gpt-6.3-astra", tool_mode="code_mode_only")])
         codex = self.new()
-        with patch("simple_rua.agents.evaluation.subprocess.check_output", return_value=json.dumps(data)):
+        with patch("simple_rua.agents.codex.subprocess.check_output", return_value=json.dumps(data)):
             cmd = codex.prepare(self.opening).argv
         self.assertIn('service_tier="fast"', cmd)
         self.assertNotIn("tool_mode", (codex.trace/"codex-tools.json").read_text())

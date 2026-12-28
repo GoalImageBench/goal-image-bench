@@ -5,11 +5,15 @@ from hashlib import file_digest, sha256
 from importlib.metadata import version
 from pathlib import Path
 
+from gib.agents import PROFILES, check_invocation
 from gib.protocol import DEPLOYMENT as PROTOCOL
-from gib.protocol import EVIDENCE, POLICY, SUBMISSION
+from gib.protocol import EVALUATION, EVIDENCE, POLICY, SUBMISSION
 from gib.validation.scoring import check_reference, difficulty, value
 
-ASTRA = "gpt-6.3-astra"
+ADMISSION = {
+    PROFILES["astra-high"]: "Astra-6.3 High x Codex",
+    PROFILES["opus-high"]: "Opus-5.6 High x Claude Code",
+}
 RENDERER = "IsaacSimRTX"
 ISAAC = {"isaacsim": "5.0.0.0", "warp-lang": "1.8.1"}
 
@@ -59,7 +63,7 @@ def identity(task, sim_id):
 
 
 def require_match(row, entry):
-    if bad := [k for k, v in entry.items() if row.get(k) != v]:
+    if bad := [k for k, v in entry.items() if k not in row or type(row[k]) is not type(v) or row[k] != v]:
         raise ValueError(f"Incompatible evidence: {bad}")
 
 
@@ -76,15 +80,10 @@ def validate_live(run, entry):
     from gib.evaluator.audit import reconstruct
 
     meta = read(run / "entry.json")
-    require_match(meta, dict(entry, role="live", agent="codex", effort="high"))
+    require_match(meta, dict(entry, role="live"))
     permission = read(run / "trace/permissions.json")
-    receipt = permission["receipts"]
-    if permission["violations"] or permission["failures"] or not receipt:
-        raise ValueError("Incomplete or invalid model telemetry")
-    if any(r["effort"] != "high" or r["model"] != meta["model"] for r in receipt):
-        raise ValueError("Model or effort does not match the actual request")
-    if meta["fast"] and any(r["tier"] not in ("fast", "priority") for r in receipt):
-        raise ValueError("Missing Fast receipt")
+    launch = read(run / "trace/invocation.json")
+    custom_provider = check_invocation(meta, launch, permission)
     audit = read(run / "script_audit.json")
     budget = entry["time_limit_s"] * 20_000_000
     if (
@@ -93,8 +92,12 @@ def validate_live(run, entry):
         or audit["total_ns"] != sorted(audit["totals_ns"])[1]
     ):
         raise ValueError("Missing or inconsistent script audit")
+    program = read(run / "trace/decisions.json")
+    recorded = [r["request"] for r in permission["receipts"] if "request" in r]
+    if recorded and recorded[: len(program["requests"])] != [g["request"] for g in program["requests"]]:
+        raise ValueError("Model receipts disagree with the decision trace")
     timing = reconstruct(
-        read(run / "trace/decisions.json"),
+        program,
         read(run / "trace/target_costs.json"),
         audit,
         entry["time_limit_s"] * 10**9,
@@ -102,35 +105,56 @@ def validate_live(run, entry):
     if timing != read(run / "timing.json"):
         raise ValueError("Episode timing mismatch")
     score = read(run / "score.json")
-    launch = read(run / "trace/invocation.json")
-    if launch["agent"] != "codex" or launch["model"] != meta["model"] or launch["effort"] != "high":
-        raise ValueError("Inconsistent invocation")
-    custom_provider = any(arg.startswith("model_provider") for arg in launch["argv"])
+    label = ADMISSION.get((meta["agent"], meta["model"], meta["effort"]))
     valid = not custom_provider and 0 <= audit["total_ns"] <= budget
     return dict(
         valid=valid,
         custom_provider=custom_provider,
         model=meta["model"],
-        effort="high",
+        agent=meta["agent"],
+        effort=meta["effort"],
+        label=label,
         fast=meta["fast"],
         service_tier=permission["service_tier"],
         timing=timing,
         script_budget_ns=budget,
         progress=value(score),
-        eligible=valid and meta["model"] == ASTRA and difficulty(score),
+        eligible=valid and label is not None and difficulty(score),
     )
 
 
-def submission(run, verification, entry):
-    check_verify(verification, entry)
+def run_key(receipt):
+    payload = {k: v for k, v in receipt.items() if k != "run_key"}
+    return sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    ).hexdigest()
+
+
+def evaluation(run, entry):
+    from gib.registry import run_id
+
+    meta = read(run / "entry.json")
+    check_verify(read(run / "verification.json"), entry)
     result = validate_live(run, entry)
-    if not result["eligible"]:
-        raise ValueError("Need one valid Astra High episode at progress <= 0.4")
+    receipt = dict(
+        entry,
+        **result,
+        schema=EVALUATION,
+        id=run_id(run.name),
+        git_commit=meta["git_commit"],
+        version_cli=meta["version_cli"],
+        sha256={f: digest(run / f) for f in EVIDENCE},
+    )
+    receipt["run_key"] = run_key(receipt)
+    return receipt
+
+
+def submission(receipt, verification, entry):
+    check_verify(verification, entry)
     return dict(
         entry,
         schema=SUBMISSION,
         reference=[value(x) for x in verification["scores"]],
         partial=verification["partial"],
-        evaluation=result,
-        sha256={f: digest(run / f) for f in EVIDENCE},
+        evaluation=receipt,
     )
