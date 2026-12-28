@@ -153,15 +153,17 @@ class Part:
         else:
             self.slots.append(notch.apply_translation((x, y + 0.39 * np.sign(y), z)))
 
-    def fit(self, scene, name, mass, origin, start, initial, fixed=False):
+    def fit(self, scene, name, mass, origin, start, initial, fixed=False, yaw=0):
         mesh = finish(self.boards).apply_translation(-np.asarray(origin) * 0.001)
         for m in self.hulls:
             m.apply_translation(-np.asarray(origin)).apply_scale(0.001)
         pos = start if initial else np.asarray(origin) + (0, Y, 0)
+        half = np.radians(yaw) / 2 if initial else 0
         scene.mesh(
             name,
             mesh,
             xyz=np.asarray(pos) / 1000,
+            xyzw=(0, 0, np.sin(half), np.cos(half)),
             mass=mass,
             fixed=fixed,
             hulls=self.hulls,
@@ -240,7 +242,7 @@ def lower(scene, initial):
     for s in (-1, 1):
         for x in (-122, 46):
             p.screw(x, s * 32, low(x) + 3, 2.8)
-    p.fit(scene, "lower", 0.119, (-35, 0, 43), (-45, 63, 29.1), initial)
+    p.fit(scene, "lower", 0.119, (-35, 0, 43), (-95, 104, 29.1), initial, yaw=180)
 
 
 def elbow(scene, initial):
@@ -279,7 +281,7 @@ def elbow(scene, initial):
         p.screw(48, 40.3 * s, 112, 5.4)
         for x, z in ((100, 62), (49, 28), (95, 28)):
             p.screw(x, 39.5 * s, z, 2.8)
-    p.fit(scene, "bend", 0.121, (85, 0, 83), (164, 65, 69.1), initial)
+    p.fit(scene, "bend", 0.121, (85, 0, 83), (164, 65, 69.1), initial, yaw=-90)
 
 
 def upper(scene, initial):

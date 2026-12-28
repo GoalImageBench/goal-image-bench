@@ -1,6 +1,6 @@
 [task]
 id = "egg_dispenser"
-version = "1.0.0"
+version = "1.1.0"
 station = "dual_yam"
 time_limit_s = 900
 
