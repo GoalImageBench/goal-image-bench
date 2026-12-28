@@ -6,6 +6,7 @@ import numpy as np
 import trimesh as tm
 from PIL import Image
 from scipy.ndimage import gaussian_filter
+from scipy.spatial.transform import Rotation
 
 from gib.sdk import Camera, Scene
 
@@ -153,17 +154,17 @@ class Part:
         else:
             self.slots.append(notch.apply_translation((x, y + 0.39 * np.sign(y), z)))
 
-    def fit(self, scene, name, mass, origin, start, initial, fixed=False, yaw=0):
+    def fit(self, scene, name, mass, origin, start, initial, fixed=False, yaw=0, roll=0):
         mesh = finish(self.boards).apply_translation(-np.asarray(origin) * 0.001)
         for m in self.hulls:
             m.apply_translation(-np.asarray(origin)).apply_scale(0.001)
         pos = start if initial else np.asarray(origin) + (0, Y, 0)
-        half = np.radians(yaw) / 2 if initial else 0
+        pose = Rotation.from_euler("zx", [yaw, roll], degrees=True) if initial else Rotation.identity()
         scene.mesh(
             name,
             mesh,
             xyz=np.asarray(pos) / 1000,
-            xyzw=(0, 0, np.sin(half), np.cos(half)),
+            xyzw=pose.as_quat(),
             mass=mass,
             fixed=fixed,
             hulls=self.hulls,
@@ -248,7 +249,7 @@ def lower(scene, initial):
     for s in (-1, 1):
         for x in (-122, 46):
             p.screw(x, s * 32, low(x) + 3, 2.8)
-    p.fit(scene, "lower", 0.127, (-35, 0, 43), (-95, 104, 29.1), initial, yaw=180)
+    p.fit(scene, "lower", 0.127, (-35, 0, 43), (-95, 104, 32.1), initial, yaw=180, roll=-90)
 
 
 def elbow(scene, initial):
@@ -292,7 +293,7 @@ def elbow(scene, initial):
     p.fit(scene, "bend", 0.128, (85, 0, 83), (164, 65, 69.1), initial, yaw=-90)
 
 
-def upper(scene, initial):
+def upper(scene, loose, sideways):
     p = Part()
     lane(p, True)
     for s in (-1, 1):
@@ -306,7 +307,8 @@ def upper(scene, initial):
         p.screw(-128, 30.5 * s, 112, 3.0)
         for x in (-122, 44):
             p.screw(x, s * 32, high(x) + 3, 2.8)
-    p.fit(scene, "upper", 0.139, (-46, 0, 149), (-46, -203, 55.1), initial)
+    start = (-46, -203, 32.1 if sideways else 55.1)
+    p.fit(scene, "upper", 0.139, (-46, 0, 149), start, loose, roll=-90 if sideways else 0)
 
 
 def setup(label: str) -> Scene:
@@ -324,7 +326,7 @@ def setup(label: str) -> Scene:
     stand(scene)
     lower(scene, initial)
     elbow(scene, loose_return)
-    upper(scene, label != "loaded")
+    upper(scene, label != "loaded", initial)
     for i in range(3):
         x = -112 + i * 40 / np.hypot(1, GRADE) if i < 2 else -112
         slope = GRADE if i < 2 else 0.41 - GRADE

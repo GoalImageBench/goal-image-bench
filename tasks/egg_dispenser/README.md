@@ -1,8 +1,8 @@
 # Two-tier egg dispenser
 
-Fit the loose wooden parts to the green counter base and load the dispenser. The three goal views reveal different parts of the assembly.
+Fit the loose wooden parts to the green counter base and load the dispenser. Both long trays lie on their sides at the start. The three goal views reveal different parts of the assembly.
 
-- `cleat` looks across the back of the worktop. The lower tray is in place. Its green shoe fits under the lip in the middle of the base. The green tongue at its high end still projects into the open.
+- `cleat` looks across the back of the worktop. Both trays are upright and the lower tray is in place. Its green shoe fits under the lip in the middle of the base. The green tongue at its high end still projects into the open.
 - `lower_and_return` shows the return straddling the high end. The cross-pin is exposed and two balls are queued against the lower stop.
 - `loaded` shows the upper tray spanning the cantilever and the return. The last ball waits in the shallow saddle near its high end.
 
@@ -18,7 +18,9 @@ The stock dual YAM station uses its standard Newton contact model. Each bank, ch
 
 ## Reference and checks
 
-The reference uses six public `move_j` calls with synchronized 14-value waypoints. The left gripper turns the lower tray 180° in the air, lowers it to the right of the cleat and feeds the shoe under the lip. The right gripper turns the return 90° counterclockwise as seen from above, lowers it beyond the tongue and slides it left to engage both jaws. The left then feeds two balls into the open lane. It grasps the upper tray by both side rails, tilts it about 12 degrees, feeds the hooks onto the pin and rotates the heel down. It releases the third ball in the saddle and withdraws to home. The pickups rely on finger friction and the assembled parts stay in place under gravity.
+The reference uses eight public `move_j` calls with synchronized 14-value waypoints. The left hand first pinches the exposed rim of each sideways tray and rolls it toward the supporting feet. It opens the fingers and returns home after each turn. The lower tray must clear the cantilever on the way over. The upper tray must clear the fingers as its heel and both hook lips take its weight.
+
+The left hand regrips the lower tray across its full width, turns it 180° in the air and feeds its shoe under the base cleat. The right hand turns the return 90° counterclockwise as seen from above, lowers it beyond the tongue and slides it left to engage both jaws. The left hand feeds two balls into the open lane, regrips the upper tray across its rails, tilts it about 12 degrees, feeds the hooks onto the pin and rotates the heel down. It releases the last ball in the saddle and withdraws to home. Every pickup relies on finger friction and the assembled parts stay in place under gravity.
 
 The scorer checks the last half-second of the record. Each credited part must be released throughout, and make supporting contact in at least 80% of samples. Contacts above 0.005 N count. Timber landmarks across each footprint and joint must stay within 5 mm of the goal and 1.5 mm of their final positions. Balls must remain within 7 mm of their pictured centres and 2 mm of their final centres.
 
@@ -32,13 +34,13 @@ The scorer checks the last half-second of the record. Each credited part must be
 
 All six ball assignments are considered. Ball spin, choice of hand, assembly order and path are unrestricted. Only the final stable assembly is scored.
 
-Two independent Newton and Isaac Sim RTX verification runs each scored 1.00 in 53.543 s with no wrist protection events. The verifier measured 0.00 at the start and 0.43 at tick 6691. All six movable pieces had supporting contacts in every sample over the final half-second.
+Two independent Newton and Isaac Sim RTX verification runs each scored 1.00 in 74.143 s with no wrist protection events. The verifier measured 0.00 at the start and 0.20 at tick 9266. All six movable pieces had supporting contacts in every sample over the final half-second. All six permutations of the ball labels retained full credit in an offline check.
 
-In the Newton CPU replay the two pieces turned 179.6° and 89.7° between the first and last samples supported only by the corresponding gripper pads. The lower tray moved left by 24.9 mm during insertion (9.4–10.4 s) and the return by 23.9 mm (18.6–20.2 s). The six operations scored 0.20, 0.43, 0.54, 0.65, 0.89 and 1.00. All six permutations of the ball labels retained full credit.
+In the Newton CPU replay, the first two operations turned the lower tray 90.05° and the upper tray 89.81°. In 41 and 63 samples respectively, the only support was the pair of left gripper pads. Both trays ended upright on the table, clear of the fingers. The two trays rested clear of the fingers for 17.03 s and 42.17 s respectively before the next grasp. Standing them upright by itself scored 0.00. A direct attempt to pick up the lower tray as if it were upright left it in contact with the table throughout the motion.
 
-In a separate Newton CPU test, trying to place both pieces from above without engaging the slides left the lower tray 12 mm high and tipped the return off the base. Both arms withdrew and the assembly scored 0.00. Repeating only the vertical return placement after a successful lower tray insertion put the lower jaw on top of the tongue. The return tipped out and the seated lower tray kept its 0.20.
+In a separate CPU replay, the lower tray came to rest on its feet on the base but stopped 13.45 mm short of its seated position. The shoe missed the lip. The largest error on the timber landmarks was 13.93 mm and the lower tray earned no credit.
 
-Another test moved the last release from x ≈ −110 mm to x ≈ −64 mm, beyond the crest. The ball contacted the upper tray at 50.73 s, the return at 51.53 s and the lower tray at 51.63 s. It stopped behind the other two balls at x ≈ −35 mm. The empty upper saddle cost 11 points, giving 0.89.
+Another replay released the last ball beyond the crest. It contacted the upper tray at 71.33 s, the return at 72.17 s and the lower tray at 72.27 s. It came to rest at the back of the queue, leaving the upper saddle empty. The assembly and the first two balls retained their credit for a score of 0.89.
 
 ## Provenance
 
