@@ -13,6 +13,7 @@ from gib.registry.evidence import (
     check_verify,
     evaluation,
     identity,
+    inputs,
     read,
     require_match,
     submission,
@@ -168,9 +169,10 @@ def submit(args, task, out, entry):
     historical = {k: receipt[k] for k in entry}
     if receipt != evaluation(run, historical):
         raise ValueError("Local evidence differs from the selected evaluation")
-    if historical == entry and rescore(task, run, out) != read(run / "score.json"):
+    same_inputs = inputs(historical) == inputs(entry)
+    if same_inputs and rescore(task, run, out) != read(run / "score.json"):
         raise ValueError("Score changed on identical input")
-    if args.verification or historical == entry:
+    if args.verification or same_inputs:
         report = read((args.verification or run) / "verification.json")
     else:
         with prepare(task, out, verify=True) as p:
@@ -217,7 +219,7 @@ def dispatch(args, task, out, sim_id):
             print(result)
         return
     run = args.run.resolve(strict=True)
-    require_match(read(run / "entry.json"), entry)
+    require_match(read(run / "entry.json"), inputs(entry))
     if args.cmd == "rescore":
         score = rescore(task, run, out)
         if score != read(run / "score.json"):

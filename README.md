@@ -37,11 +37,12 @@ What can you show a robot in a picture that it still struggles to do? Start with
 | `franka` | One Franka Panda with an 80 mm Panda Hand | External view |
 | `dual_yam` | Two I2RT YAM arms | External view and two fixed wrist cameras |
 
-Both stations use **Newton** for physics and **Isaac Sim RTX** for rendering. You can set the external camera for each view and work with rigid objects, ropes and cloth. If your task needs different rope or cloth dynamics, you can include a [task-specific Newton patch](docs/architecture.md#a-task-specific-newton-patch).
+Both stations use **Newton** for physics and **Isaac Sim RTX** for rendering. Keep the station cameras fixed for the initial scene and raw observations. Goal images can use separate external views. You can work with rigid objects, ropes and cloth. If your task needs different rope or cloth dynamics, you can include a [task-specific Newton patch](docs/architecture.md#a-task-specific-newton-patch).
 
 ### What makes a good task?
 
 - **The image matters.** The goal shows a shape, arrangement or spatial relationship that would be difficult to specify precisely in words alone.
+- **The scale makes sense.** Use plausible real-world dimensions. If you enlarge or shrink objects beyond that range, [prefix the task ID with `simplified_`](CONTRIBUTING.md#asset-scale-and-task-names) and explain why.
 - **The robot can solve it.** Your reference solution scores **1.0 twice** using only public robot commands.
 - **Progress is measurable.** A reachable intermediate state earns meaningful partial credit.
 - **The task is challenging.** One validated run with **Astra-6.3 High x Codex** or **Opus-5.6 High x Claude Code** scores **below 0.4** before rounding.
@@ -62,11 +63,11 @@ uv pip install --python .venv-isaac/bin/python --extra-index-url https://pypi.nv
 uv pip install --python .venv-isaac/bin/python 'warp-lang==1.8.1'
 source .venv/bin/activate
 gib doctor
-gib new my_task --station dual_yam
+gib new my_task --name "Assemble a wooden toy" --station dual_yam
 gib preview tasks/my_task
 ```
 
-Use `--station franka` for a single arm. The first preview may take a few minutes to compile shaders.
+Choose a unique lowercase snake_case ID for the folder and a descriptive `--name` for readers. Use `--station franka` for a single arm. The first preview may take a few minutes to compile shaders.
 
 Follow the [author guide](docs/authoring.md) to implement your task. Include the initial image and every goal image alongside the code that reproduces them. Verify the task on **your own GPU** and evaluate it using **your own model quota**. Open **one pull request per task**. Maintainers independently verify and rerun tasks before publishing results.
 
