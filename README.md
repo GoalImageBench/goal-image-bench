@@ -39,11 +39,14 @@ What can you show a robot in a picture that it still struggles to do? Start with
 
 Both stations use **Newton** for physics and **Isaac Sim RTX** for rendering. You can set the external camera for each view and work with rigid objects, ropes and cloth. If your task needs different rope or cloth dynamics, you can include a [task-specific Newton patch](docs/architecture.md#a-task-specific-newton-patch).
 
-### What qualifies?
+### What makes a good task?
 
-- **Solvable.** Your reference solution scores **1.0 twice** using only the public robot commands.
-- **Measurable.** A reachable intermediate state earns partial credit. Binary scoring is ineligible.
-- **Challenging.** One valid **Astra High** episode scores **≤ 0.4** before rounding. This threshold applies to progress in that episode. Fast is optional.
+- **The image matters.** The goal shows a shape, arrangement or spatial relationship that would be difficult to specify precisely in words alone.
+- **The robot can solve it.** Your reference solution scores **1.0 twice** using only public robot commands.
+- **Progress is measurable.** A reachable intermediate state earns meaningful partial credit.
+- **The task is challenging.** One validated run with **GPT-6.3 Astra High** or **Claude Opus 5.6 High** scores **below 0.4** before rounding.
+
+[View the full submission checklist](CONTRIBUTING.md#checklist-before-submission) · [Check current model support](CONTRIBUTING.md#model-evaluation)
 
 ### Get started
 
@@ -65,7 +68,7 @@ gib preview tasks/my_task
 
 Use `--station franka` for a single arm. The first preview may take a few minutes to compile shaders.
 
-Follow the [author guide](docs/authoring.md) to implement your task. Include the initial image and every goal image alongside the code that reproduces them. Verify the task on **your own GPU** and run Astra High using **your own model quota**. Open **one pull request per task** using the [submission checklist](CONTRIBUTING.md). Maintainers independently verify and rerun tasks before publishing results.
+Follow the [author guide](docs/authoring.md) to implement your task. Include the initial image and every goal image alongside the code that reproduces them. Verify the task on **your own GPU** and evaluate it using **your own model quota**. Open **one pull request per task**. Maintainers independently verify and rerun tasks before publishing results.
 
 <details>
 <summary><strong>Verify, evaluate and submit</strong></summary>
@@ -80,7 +83,7 @@ gib verify tasks/my_task
 
 Verification rebuilds the images, checks the live starting frame, runs the reference twice and tests for partial credit. Inspect the videos and test a plausible wrong result against your scorer.
 
-Install and authenticate a compatible Codex CLI with access to Astra High. The script sandbox requires Linux Landlock and Python 3.12 at `/usr/bin/python3`. Scripts have a separate audited budget of 2% of your task deadline.
+The current CLI supports Astra High submissions. Install and authenticate a compatible Codex CLI with access to Astra High. The script sandbox requires Linux Landlock and Python 3.12 at `/usr/bin/python3`.
 
 Set `VERIFY_DIR` to the directory printed by `gib verify`. Run the setup script once per installation. **The evaluation command uses your model quota.** Add `--fast` to enable Fast mode.
 
@@ -96,7 +99,7 @@ gib pack tasks/my_task --run "$RUN_DIR"
 gib check tasks/my_task --submission
 ```
 
-Include only `tasks/my_task/` with its generated `submission.json` in the pull request. Keep raw runs, model traces and credentials out of Git.
+Include only `tasks/my_task/` with its generated `submission.json` in the pull request. Commit the initial and goal PNGs. Keep videos, raw runs, model traces and credentials out of Git. No video links are required.
 
 </details>
 

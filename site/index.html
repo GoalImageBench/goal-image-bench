@@ -138,9 +138,10 @@
     </div>
     <div class="give">
       <dl class="rules">
+        <div><dt>The image matters</dt><dd>The picture shows a shape, arrangement or spatial relationship that is hard to specify precisely in words alone.</dd></div>
         <div><dt>It can be solved</dt><dd>Your reference solution scores 1.0 twice using only the public robot commands.</dd></div>
-        <div><dt>It can be measured</dt><dd>A reachable intermediate state earns partial credit. Pass or fail scoring is not eligible.</dd></div>
-        <div><dt>It is hard</dt><dd>One valid Astra High episode reaches a progress score of 0.4 or less.</dd></div>
+        <div><dt>It can be measured</dt><dd>A reachable intermediate state earns meaningful partial credit.</dd></div>
+        <div><dt>It is hard</dt><dd>One validated run with GPT-6.3 Astra High or Claude Opus 5.6 High scores below 0.4 before rounding.</dd></div>
       </dl>
       <div>
         <div class="code"><button type="button" data-copy="commands">Copy</button>
@@ -155,7 +156,7 @@ source .venv/bin/activate
 gib doctor
 gib new my_task --station dual_yam
 gib preview tasks/my_task</code></pre></div>
-        <p class="note">You need Linux, an NVIDIA RTX GPU and Python 3.12. See <a href="https://github.com/ru-arcl/goal-image-bench/blob/main/CONTRIBUTING.md#renderer-setup">renderer setup</a> for the NVIDIA license step. The <a href="https://github.com/ru-arcl/goal-image-bench/blob/main/docs/authoring.md">author guide</a> covers the rest.</p>
+        <p class="note">You need Linux, an NVIDIA RTX GPU and Python 3.12. See <a href="https://github.com/ru-arcl/goal-image-bench/blob/main/CONTRIBUTING.md#renderer-setup">renderer setup</a> for the NVIDIA license step. Read the <a href="https://github.com/ru-arcl/goal-image-bench/blob/main/docs/authoring.md">author guide</a> and <a href="https://github.com/ru-arcl/goal-image-bench/blob/main/CONTRIBUTING.md#checklist-before-submission">submission checklist</a>.</p>
       </div>
     </div>
   </section>

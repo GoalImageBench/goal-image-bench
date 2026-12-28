@@ -1,15 +1,37 @@
-## Task
+## Task overview
 
-Describe the physical goal, the intended visual inference and any supplementary views. Include the asset sources and licensing terms in the task README.
+<!-- Describe the physical goal in one or two sentences. -->
 
-## Verification
+### Why is a goal image necessary?
 
-- [ ] All submitted images and the live initial frame match their Newton rebuild.
-- [ ] The public-action reference earned full progress twice.
-- [ ] The review includes a reachable partial outcome and a visually plausible wrong outcome.
-- [ ] The README documents the score, deadline and physical assumptions.
-- [ ] Any Newton patch includes its base, digest, rationale and comparisons.
-- [ ] A valid self-funded Astra High evaluation earned at most 0.4 progress, with the tier and script audit recorded.
-- [ ] The PR includes the submission index and excludes raw logs and credentials.
+<!-- Identify a specific detail that is hard to convey in words alone. What would be ambiguous without the picture? -->
 
-Link reviewed videos if available. Disclose any additional runs and known limitations.
+## Evaluation
+
+<!-- Copy the settings and scores from submission.json. Example only:
+Station: dual_yam
+Time limit: 420 seconds
+Model: GPT-6.3 Astra High
+Reference run 1: 1.0
+Reference run 2: 1.0
+Model run: 0.2735
+-->
+
+- **Station** <!-- franka or dual_yam -->
+- **Time limit (seconds)** <!-- time_limit_s -->
+- **Model** <!-- GPT-6.3 Astra High or Claude Opus 5.6 High -->
+
+| Run | Progress (unrounded) |
+| --- | ---: |
+| Reference 1 | |
+| Reference 2 | |
+| Model | |
+
+<!-- Disclose additional attempts and known limitations here. -->
+
+## Submission checklist
+
+- [ ] I reviewed the [full checklist](https://github.com/ru-arcl/goal-image-bench/blob/main/CONTRIBUTING.md#checklist-before-submission) and tested a plausible wrong outcome.
+- [ ] My public-action reference scored 1.0 twice and my validated model run scored below 0.4.
+- [ ] The PR contains one task folder, including the initial and goal PNGs and `submission.json`. I kept videos and raw runs local.
+- [ ] The submission check passed.
