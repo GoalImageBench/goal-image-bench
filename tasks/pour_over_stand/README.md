@@ -6,13 +6,14 @@ Build a freestanding brewer from six loose parts. The front view shows the offse
 
 The 240 × 130 mm base can move. The post has a 74 mm wide foot and a 50 mm web. Only the rear of the blind T-slot admits the foot. The low shoulder of the upright extends to form a curved bracket. The shelf carries a 51 × 22 mm tenon with an 11 mm return lip. Pass the lip high through the 58 × 46 mm window, clear the far cheek, then lower the tenon onto the bracket. The red key slides in from the opposite end above the tenon. Its tapered blade takes up the lift at the back when the ceramic cone loads the overhang.
 
-The reference uses three stages.
+The reference uses four stages.
 
-1. Grip the post across the shaft with the right hand, lift it off its side and rotate it upright in the air. Set the foot on the tabletop and let go. Regrasp the post from above to slide the foot into the T-slot.
-2. Use the left hand to turn the server through 108° and set it on the brass ring while the top is accessible. Rotate the shelf a quarter turn clockwise and thread its hook through the upright. Keep the shelf steady while the right hand turns the key a quarter turn counterclockwise and inserts it.
-3. Withdraw the right hand before releasing the shelf. Grasp the fluted cone by its rolled rim and lower it into the bore. Return both hands home.
+1. The shelf starts upside down with the lip pointing up. The left hand grasps the broad sides, lifts the shelf and rotates it past vertical. The lip touches down first. As the hand opens, its palm guides the shelf down until the shelf tips onto its lower face.
+2. The right hand lifts the side-lying post and rotates it upright in the air. It sets the foot on the table, lets go and regrasps near the top to slide the foot into the T-slot.
+3. The left hand turns the server through 108° and sets it on the brass ring while the top is accessible. It then regrasps the shelf, turns it nearly 90° clockwise, threads the hook through the upright and holds it level. The right hand turns the key a quarter turn counterclockwise and slides it in from the other side.
+4. The right hand withdraws before the left releases the shelf. The left hand grasps the fluted cone by its rolled rim and lowers it into the bore. Both hands return home.
 
-Six public `move_j` calls carry 180 synchronized waypoints. Both arms hold their last target across calls. The positions include small offsets for the loaded wrists. No fixed mounts, attachment constraints or simulator changes are used.
+Seven public `move_j` calls carry 221 synchronized waypoints. Both arms hold their last target across calls. The positions include small offsets for the loaded wrists. The base and all five loose parts are free rigid bodies. The reference uses the stock simulator and contact model.
 
 The empty glass has separate inner and outer walls, a pulled spout, and an integral wooden collar. Convex pieces follow the open mouths, outlet, bore, T-slot and mortise. Small bevels, flutes, enamel lines and the inlaid ring are visual details. The dry assembly test does not model coffee, liquid flow or breakage. Newton resolves the contact forces and allows a small amount of compliance under load.
 
@@ -32,15 +33,15 @@ Progress is the sum divided by 100. The base must rest level on the table to sup
 
 ### Regression tests
 
-We ran three alternative public action sequences in the same scene. To reproduce a case, edit a separate copy of the reference before calling `actions()`.
+We ran four alternative public action sequences in the same scene. To reproduce a case, edit a separate copy of the reference before calling `actions()`.
 
 * Release the post early. Its foot stays captured 48.83 mm short of the stop. The score is **0.10**.
 
 ```python
-del STAGES[2:]
-del STAGES[1][18:]
-q = STAGES[1][-1][1]
-STAGES[1].extend([
+del STAGES[3:]
+del STAGES[2][18:]
+q = STAGES[2][-1][1]
+STAGES[2].extend([
     ("right", q[:-1] + [0.75]),
     ("right", [q[0], q[1] + 0.067, q[2] + 0.30, q[3] - 0.245, q[4], q[5], 0.75]),
     ("right", HOME),
@@ -50,15 +51,15 @@ STAGES[1].extend([
 * Place the server with a 41.19° spout error. The post and the glass placement earn **0.30**.
 
 ```python
-del STAGES[3:]
-for i, (_, q) in enumerate(STAGES[2]):
+del STAGES[4:]
+for i, (_, q) in enumerate(STAGES[3]):
     q[5] -= 0.7 * min(1, max(0, (i - 7) / 9))
 ```
 
-* Stop the key early, release both parts and add the cone. The shoulder stands 21.29 mm proud while the blade still reaches the centre plane and bears on both parts. The score is **0.85**.
+* Stop the key early, release both parts and add the cone. The shoulder stands 21.30 mm proud while the blade still reaches the centre plane and bears on both parts. The score is **0.85**.
 
 ```python
-STAGES[4][26:33] = [
+STAGES[5][26:33] = [
     ("right", [0.31614492, 1.71806061, 1.6645127, -1.38542121, -0.3687394, -1.23161251, 0.45793397]),
     ("right", [0.31911687, 1.70904604, 1.64895855, -1.38462637, -0.36365844, -1.2284574, 0.73482428]),
     ("right", [0.30391489, 1.73060691, 1.78436105, -1.50422602, -0.36552663, -1.24460562, 0.73482428]),
@@ -66,11 +67,17 @@ STAGES[4][26:33] = [
 ]
 ```
 
+* Leave the shelf upside down. The attempted insertion stalls at the last waypoint of the fourth call. Sending the fifth motion to release the parts leaves the shelf resting on the glass and post. Contact with the post alone earns no shelf credit. The seated post and registered glass earn **0.35**.
+
+```python
+STAGES[:] = STAGES[1:-1]
+```
+
 On copies of the final 40 samples we also tested a 63° rotation and 50 mm translation of the entire assembly (1.00), a 63° turn of either vessel alone (0.95), 0.3 N of finger contact on the key (0.75), and removal of the post–shelf support (0.35).
 
 ## Reproduction
 
-Run `gib check tasks/pour_over_stand` and `gib verify tasks/pour_over_stand`. The starting score is zero. The real halfway prefix earns **0.35** for the seated upright and registered glass while the left hand still holds the shelf. The full reference takes about 57 simulated seconds including settling. The deadline is 900 seconds.
+Run `gib check tasks/pour_over_stand` and `gib verify tasks/pour_over_stand`. The starting score is zero. The real halfway prefix earns **0.20** for the seated upright while the left hand carries the glass. The full reference takes about 71 simulated seconds including settling. The deadline is 900 seconds.
 
 ## Provenance
 
