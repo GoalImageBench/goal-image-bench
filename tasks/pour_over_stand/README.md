@@ -19,7 +19,9 @@ The empty glass has separate inner and outer walls, a pulled spout, and an integ
 
 ## Scoring
 
-A translated or rotated assembly on the tabletop is equivalent. Poses are measured relative to each mating part. Either hand may perform any operation in any order. A part must be released and stable over the last 0.4 s, with at least 0.35 s observed. Samples must stay within 2 mm and 2° of its final pose. A robot contact above 0.025 N invalidates that part. Each required support pair must bear more than 0.025 N in at least 75% of the samples.
+A translated or rotated assembly on the tabletop is equivalent. Poses are measured relative to each mating part. Either hand may perform any operation in any order. Over the last 0.4 s, with at least 0.35 s observed, each part must stay within 2 mm and 2° of its final pose. Each required support pair must bear more than 0.025 N in at least 75% of the samples.
+
+A robot contact over 0.025 N in any sample withholds the points for the touched part. The foot joint requires release of both the base and the post. The shelf, key, glass and cone each require their own release. A stable part can still support another released part while a finger touches it. For example, if the base rests flat on the table and a finger touches it, the glass can still earn its points for seating and orientation.
 
 | Points | Fit |
 | ---: | --- |
@@ -73,7 +75,9 @@ STAGES[5][26:33] = [
 STAGES[:] = STAGES[1:-1]
 ```
 
-On copies of the final 40 samples we also tested a 63° rotation and 50 mm translation of the entire assembly (1.00), a 63° turn of either vessel alone (0.95), 0.3 N of finger contact on the key (0.75), and removal of the post–shelf support (0.35).
+On copies of the final 40 samples we also tested a 63° rotation and 50 mm translation of the entire assembly (1.00), a 63° turn of either vessel alone (0.95) and removal of the post–shelf support (0.35).
+
+To isolate release, add one 0.03 N contact between a fingertip and one part at the fourth sample from the end. Keep all existing contacts and poses. The score should be 0.80 for the base or post, 0.75 for the shelf or key and 0.85 for the glass or cone. Applying 0.30 N throughout the window gives the same results. Removing the table contact from the base instead removes physical support for the whole assembly and gives zero.
 
 ## Reproduction
 
@@ -82,3 +86,5 @@ Run `gib check tasks/pour_over_stand` and `gib verify tasks/pour_over_stand`. Th
 ## Provenance
 
 The design adapts the project's AsPictured assembly D13, `tasks/assembly/projects/d13.py` (source SHA-256 `30ee062943658624177973dc0ae363afc3d5843feb5df6de67ad3d014e6acadc`). This version resizes the joinery for stock YAM fingers, reshapes the cup and rim, and adds the inlay, dowels, enamel and fired stripes. The project-authored solids and convex parts were built offline with Manifold and exported in millimetres. Each NPZ holds vertex and face arrays with numbered collision parts. The wood textures and end grain were generated procedurally for this task. These project assets may be distributed with the task. No third-party mesh or texture packs are included. The stock station and renderer retain the terms documented in the repository's THIRD_PARTY.md.
+
+`assets/rollout-final.png` is the full final frame at 886.856 s of the selected Astra-6.3 High x Codex rollout. It is included only for review.

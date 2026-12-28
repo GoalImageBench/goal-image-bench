@@ -35,7 +35,7 @@ def score(record, goals):
                     held.update(pair)
 
     def stable(name):
-        if name in held or end["seconds"] - frames[0]["seconds"] < 0.35:
+        if end["seconds"] - frames[0]["seconds"] < 0.35:
             return False
         p, r = transform(final[name])
         for frame in frames:
@@ -127,15 +127,20 @@ def score(record, goals):
     )
     handle = dripper and fit("shelf", "dripper", [6, 6, 2], 3, 18)
 
+    # A touched support can still carry an independently released part.
+    # The foot joint requires both the base and the post to be free.
+    def credit(points, fitted, *parts):
+        return points if fitted and held.isdisjoint(parts) else 0
+
     stages = dict(
-        captured=10 * int(captured),
-        seated=10 * int(seated),
-        tenon=25 * int(shelf),
-        engaged=10 * int(engaged),
-        locked=15 * int(locked),
-        server=10 * int(server),
-        spout=5 * int(spout),
-        dripper=10 * int(dripper),
-        handle=5 * int(handle),
+        captured=credit(10, captured, "base", "post"),
+        seated=credit(10, seated, "base", "post"),
+        tenon=credit(25, shelf, "shelf"),
+        engaged=credit(10, engaged, "key"),
+        locked=credit(15, locked, "key"),
+        server=credit(10, server, "server"),
+        spout=credit(5, spout, "server"),
+        dripper=credit(10, dripper, "dripper"),
+        handle=credit(5, handle, "dripper"),
     )
     return dict(progress=sum(stages.values()) / 100, points=stages, key_gap_mm=gap)
