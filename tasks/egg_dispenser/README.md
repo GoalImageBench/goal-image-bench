@@ -26,7 +26,7 @@ The scorer checks the last half-second of the record. Each credited part must be
 
 All six ball assignments are considered. Ball spin, choice of hand, assembly order and path are unrestricted. The intermediate picture helps reveal the joints. Only the final stable assembly is scored.
 
-Both independent verification runs reached 1.0 in 46.243 seconds without triggering wrist protection. The verifier found a prefix with 0.54 progress at tick 5775. Relabelling the three balls in all six orders left the final score unchanged.
+Both independent verification runs reached 1.0 in 46.543 seconds without triggering wrist protection. The verifier found a prefix with 0.54 progress at tick 5816. Relabelling the three balls in all six orders left the final score unchanged.
 
 A public-motion test produced 0.20 after seating the lower tray, 0.43 after the return and 0.65 after both lower balls. For a wrong-state test the final pickup was unchanged and the release moved from approximately −110 mm to −64 mm along table x. The third ball passed through the bend and came to rest at x ≈ −34 mm on the lower tray. This received 0.89 because the upper saddle was empty.
 

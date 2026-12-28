@@ -316,7 +316,9 @@ def setup(label: str) -> Scene:
         x = -112 + i * 40 / np.hypot(1, GRADE) if i < 2 else -112
         slope = GRADE if i < 2 else 0.41 - GRADE
         h = (low if i < 2 else high)(x) + 20 * np.hypot(np.hypot(1, slope), BANK)
-        pos = (-218, 43 - i * 96, 20.05) if initial or (i == 2 and label != "loaded") else (x, Y, h)
+        # Clear the left wrist camera housing when grasping beside the upright.
+        pickup_x = -275 if i == 1 else -218
+        pos = (pickup_x, 43 - i * 96, 20.05) if initial or (i == 2 and label != "loaded") else (x, Y, h)
         ball = finish([(tm.creation.icosphere(subdivisions=4, radius=20), HONEY, i)])
         # Each contact piece stays under Newton's 64-vertex convex limit.
         v = tm.creation.icosphere(subdivisions=2, radius=0.02).vertices
