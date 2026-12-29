@@ -7,3 +7,6 @@ time_limit_s = 1200
 
 [images]
 goals = ["desk"]
+
+[submission]
+evaluation = "261228-211158-study_desk-eval-codex-c7f075f2cb74"
