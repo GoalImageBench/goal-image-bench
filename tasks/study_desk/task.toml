@@ -1,0 +1,9 @@
+[task]
+id = "study_desk"
+name = "Organize a study desk and switch on the lamp"
+version = "2.2.1"
+station = "dual_yam"
+time_limit_s = 1200
+
+[images]
+goals = ["desk"]
