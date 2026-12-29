@@ -119,7 +119,7 @@ def export(world, folder, segments, cameras):
         cam.AddTransformOp().Set(Gf.Matrix4d(1))
     tabletop(stage, world)
     lighting(stage)
-    dynamic = []
+    dynamic = {}
     for i, (name, spec) in enumerate(world.meta.get("lights", {}).items()):
         parent = bodies[world.ids[name]] if name in world.ids else "/root"
         path = f"{parent}/Emitter{i}"
@@ -129,7 +129,7 @@ def export(world, folder, segments, cameras):
             mount.AddTransformOp().Set(Gf.Matrix4d(matrices(np.array([pose]))[0].tolist()))
         intensity = spec["intensity"]
         if isinstance(intensity, dict):
-            dynamic.append(path)
+            dynamic[path] = intensity
             intensity = sample(intensity, world.ids, transforms)
         disk_light(stage, path, spec, intensity)
     stage.GetRootLayer().Save()
@@ -140,5 +140,5 @@ def export(world, folder, segments, cameras):
         glass={paths[i]: v for i, v in world.glass.items()},
     )
     if dynamic:
-        meta["lights"] = dynamic
-    return meta
+        meta["lights"] = list(dynamic)
+    return meta, list(dynamic.values())

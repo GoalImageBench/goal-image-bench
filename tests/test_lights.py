@@ -8,7 +8,7 @@ from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
 import numpy as np
 from pxr import Sdf, Usd, UsdGeom, UsdLux
@@ -84,6 +84,66 @@ class Lights(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed asset a"):
             compile_scene(root / "invalid", "dual_yam", layouts)
 
+    def test_export_and_receive_mixed_sources_with_cloth(self):
+        import warp as wp
+
+        from gib.runtime.build import renderer
+        from gib.stations.camera import external
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        s = self.scene
+        # Deliberately nonalphabetical order, with the constant source in the middle.
+        s.objects["a"] = s.objects.pop("a")
+        s.light("b", intensity=self.mapping, **self.params)
+        s.light("c", intensity=43, **self.params)
+        angle = replace(self.mapping, motion="twist", breaks=(0.2,), values=(15, 99))
+        s.light("a", intensity=angle, **self.params)
+        nodes = [[x, y, 0.2] for x in (-0.02, 0.02) for y in (-0.02, 0.02)]
+        s.cloth("fabric", nodes, [[0, 2, 3], [0, 3, 1]])
+        moved = deepcopy(s)
+        moved.objects["b"].update(xyz=(0.05, 0, 0.1), xyzw=Rotation.from_euler("x", 0.5).as_quat())
+        layouts = compile_scene(root / "world", "franka", {"initial": s, "moved": moved})
+        peer = MagicMock()
+        peer.makefile.return_value.read.side_effect = lambda n: b"K" if n == 1 else bytes(n)
+        with (
+            wp.ScopedDevice("cpu"),
+            patch("gib.stations.rtx.command", return_value=["unused"]),
+            patch("gib.stations.rtx.socket.socketpair", return_value=(peer, MagicMock())),
+            patch("gib.stations.rtx.subprocess.Popen"),
+        ):
+            sensor = renderer(root / "world", "franka")
+        self.addCleanup(sensor.close)
+        data = json.loads((root / "renderer/stage.json").read_text())
+        stage = Usd.Stage.Open(str(root / "renderer/scene.usdc"))
+        lights = [light_attributes(stage, path) for path in data["lights"]]
+        self.assertEqual(len(lights), 2)
+        static = next(
+            p
+            for p in stage.Traverse()
+            if p.IsA(UsdLux.DiskLight) and p.GetParent().GetParent().GetName() == "root"
+        )
+        world = sensor.world
+        for label, mode, values in (
+            ("initial", b"S", (51, 15)),
+            ("moved", b"F", (125, 99)),
+            ("initial", b"R", (51, 15)),
+        ):
+            world.place(world.meta["home"], layouts[label])
+            if mode == b"R":
+                sensor.reset_history()
+            sensor.rgb(external("franka", None), settle=mode == b"S")
+            packet = BytesIO(peer.sendall.call_args.args[0])
+            self.assertEqual(packet.read(1), mode)
+            packet.read(32 + 128 * len(data["transforms"]))
+            with Sdf.ChangeBlock():
+                update_lights(lights, packet)
+            self.assertEqual(packet.read(), world.state.particle_q.numpy().tobytes())
+            self.assertEqual(static.GetAttribute("inputs:intensity").Get(), 43)
+            for name, level in zip(("b", "a"), values, strict=True):
+                parent = stage.GetPrimAtPath(f"/root/body{world.ids[name]}")
+                mount = next(p for p in parent.GetChildren() if p.GetName().startswith("Emitter"))
+                self.assertEqual(mount.GetChild("Source").GetAttribute("inputs:intensity").Get(), level)
+
     def test_relative_pose_in_a_rotated_frame(self):
         r = Rotation.from_euler("zy", (1.4, 0.2))
         displacement = self.mapping.data(self.scene.objects)
@@ -109,7 +169,7 @@ class Lights(unittest.TestCase):
         attrs = light_attributes(stage, "/Body/Emit")
         for level in (51, 125, 17, 0, 51):
             with Sdf.ChangeBlock():
-                update_lights([attrs], np.array([level], dtype="<f4"))
+                update_lights([attrs], BytesIO(np.array([level], dtype="<f4").tobytes()))
             self.assertEqual(source.GetIntensityAttr().Get(), level)
             np.testing.assert_allclose(attrs[2].Get(), np.array(self.params["color"]) * level)
 
@@ -136,3 +196,10 @@ class Lights(unittest.TestCase):
         ):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.scene.light("a", **(dict(self.params, intensity=2) | change))
+
+    def test_reject_invalid_emissive_triangles_before_export(self):
+        vertices = self.scene.objects["b"]["mesh"].vertices
+        for faces in ([[0, 1, 2, 3]], [[0, 1, 2.5]], [[0, 1, 2.0]], [0, 1, 2], [[0, 1, 9]], []):
+            mesh = SimpleNamespace(vertices=vertices, faces=faces)
+            with self.subTest(faces=faces), self.assertRaisesRegex(ValueError, "integer indices"):
+                self.scene.light("a", intensity=2, surface=(mesh, (1, 1, 1)), **self.params)

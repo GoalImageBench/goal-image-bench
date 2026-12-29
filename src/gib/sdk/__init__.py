@@ -172,16 +172,23 @@ class Scene:
         )
         if surface is not None:
             mesh, diffuse = surface
+            vertices = np.asarray(mesh.vertices, float)
+            faces = np.asarray(mesh.faces)
             if (
-                mesh.is_empty
-                or not np.isfinite(mesh.vertices).all()
-                or mesh.faces.min() < 0
-                or mesh.faces.max() >= len(mesh.vertices)
+                vertices.ndim != 2
+                or vertices.shape[1] != 3
+                or not np.isfinite(vertices).all()
+                or faces.ndim != 2
+                or faces.shape[1] != 3
+                or faces.dtype.kind not in "iu"
+                or not len(faces)
+                or faces.min() < 0
+                or faces.max() >= len(vertices)
             ):
-                raise ValueError("Expected a nonempty finite triangle mesh with valid indices")
-            spec["surface"] = dict(
-                vertices=mesh.vertices.tolist(), faces=mesh.faces.tolist(), color=rgb(diffuse)
-            )
+                raise ValueError(
+                    "Expected finite xyz vertices and nonempty triangles with valid integer indices"
+                )
+            spec["surface"] = dict(vertices=vertices.tolist(), faces=faces.tolist(), color=rgb(diffuse))
         body["light"] = spec
 
     def box(self, name, size, **kw):

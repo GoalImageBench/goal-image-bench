@@ -56,10 +56,7 @@ class Sensors:
         self.segments = [i for ids in world.segments.values() for i in ids]
         folder = world.folder.resolve().parent / "renderer"
         folder.mkdir(exist_ok=True)
-        meta = export(world, folder, self.segments, cameras)
-        self.lights = [
-            s["intensity"] for s in world.meta.get("lights", {}).values() if isinstance(s["intensity"], dict)
-        ]
+        meta, self.lights = export(world, folder, self.segments, cameras)
         self.cloth = [world.cords[name] for name in meta["cloth"]]
         (folder / "stage.json").write_text(json.dumps(meta))
         self.log = folder / "isaac.log"

@@ -6,6 +6,7 @@ import socket
 import sys
 from importlib.metadata import version
 from pathlib import Path
+from struct import unpack
 
 
 def check(versions):
@@ -61,9 +62,9 @@ def light_attributes(stage, path):
     return source.GetAttribute("inputs:intensity"), source.GetAttribute("inputs:color").Get(), emission
 
 
-def update_lights(lights, levels):
-    for (intensity, color, emission), level in zip(lights, levels, strict=True):
-        power = float(level)
+def update_lights(lights, stream):
+    levels = unpack(f"<{len(lights)}f", stream.read(len(lights) * 4))
+    for (intensity, color, emission), power in zip(lights, levels, strict=True):
         if intensity.Get() != power:
             intensity.Set(power)
             if emission:
@@ -200,7 +201,7 @@ def serve(app, client, meta):
                 for attr, mat in zip(transforms, matrices, strict=True):
                     attr.Set(Gf.Matrix4d(mat.tolist()))
                 if lights:
-                    update_lights(lights, np.frombuffer(stream.read(len(lights) * 4), dtype="<f4"))
+                    update_lights(lights, stream)
                 for points, extent, faces, triangles, count in cloth:
                     q = np.frombuffer(stream.read(count * 12), dtype="<f4").reshape(count, 3)
                     points.Set(Vt.Vec3fArray.FromNumpy(q))
