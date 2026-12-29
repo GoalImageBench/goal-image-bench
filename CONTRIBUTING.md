@@ -67,7 +67,17 @@ To rename a task, move its folder and update `task.id` together. Edit `task.name
 | `assets/` | Local task resources when needed |
 | `sim/changes.patch`, `sim/reason.md` | Only when the default Newton behavior needs a task-specific change |
 
-The author sets the time limit for everyone. Use the same assets across views. Use `Scene(camera=None)` for the initial layout and preserve the station's calibration, full frame and resolution in every raw observation. The model may crop or zoom an image after receiving it. Goal images can use their own external viewpoints. Both YAM wrist mounts stay fixed. See [authoring](docs/authoring.md) for signatures and units.
+The author sets the time limit for everyone. Use the same assets across views. Use `Scene(camera=None)` for the initial layout and preserve the station's calibration, full frame and resolution in every raw observation. The model may crop or zoom an image after receiving it. See [authoring](docs/authoring.md) for signatures and units.
+
+## Choosing goal images
+
+Use goal images to make the required outcome unambiguous. Start with **one image of the final state** using `Scene(camera=None)`. This matches the standard `observe()` view with the robot at home. Franka shows the fixed external view. Dual YAM combines the fixed external view and both wrist views in one image.
+
+If that image uniquely specifies the goal, stop. One image of a study desk is enough when it shows where everything belongs. If a materially different, incorrect result would look the same, add only the views needed to tell them apart. For a different angle, change only the external camera. Both YAM wrist mounts stay fixed.
+
+Use an intermediate goal only when the final state hides a required object, position or condition. If tools must occupy specific slots in a closed drawer, show the closed drawer as the final goal. Add just one image of the open drawer with the tools in place and label it **intermediate**.
+
+Leave the actions to the robot. Omit step-by-step instructions, staged demonstrations, galleries of close-ups and separate images for each scoring criterion.
 
 ## Renderer setup
 
@@ -146,7 +156,7 @@ Follow the [template](.github/pull_request_template.md) in order.
 
 1. **Task overview** — Give the human-readable task name and describe the physical outcome in one or two sentences.
 2. **Why is a goal image needed? (Why isn't language alone enough?)** — Focus on specifying the final state. Give an example of two arrangements a short description could fit. Explain which directions, correspondences or measurements would be awkward to spell out and which view makes them clear. For a tilted cube, a description would have to name the far face, define which edge is up and locate each colour relative to that edge. The views show those relationships together. A sequence of moves answers a different question.
-3. **Scene and goals** — Embed the initial scene, every goal in manifest order and the selected model's final frame. By default each goal shows the final state. Label every earlier stage explicitly, for example **Goal 1 (intermediate)**. Caption the model frame with its unrounded progress below 0.4 and what remained incomplete. Use direct image links pinned to the submitted commit so reviewers can inspect all images inline.
+3. **Scene and goals** — Embed the initial scene, every goal in manifest order and the selected model's final frame. Label each [intermediate goal](#choosing-goal-images) explicitly, for example **Goal 1 (intermediate)**. Explain what the final state hides. Caption the model frame with its unrounded progress below 0.4 and what remained incomplete. Use direct image links pinned to the submitted commit so reviewers can inspect all images inline.
 4. **Evaluation** — Copy the current reference scores, selected model label and unrounded progress from `submission.json`. Link the evaluated commit and summarize changes since that run.
 5. **Score trajectories** — Show how both references and the selected model progressed. Include the start, meaningful gains and losses, and the terminal sample with times or motion numbers and the physical state. Combine matching reference trajectories. If progress stayed flat, show what the robot attempted and why it earned no additional credit. Label scores recomputed on partial histories as offline diagnostics. Only terminal scores are official.
 6. **Submission checklist** — Complete all 15 items with evidence, including how the initial layout is supported, the scale comparison and any reason for simplification.
