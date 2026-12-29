@@ -101,6 +101,33 @@ def tabletop(stage, world):
     raise ValueError("USD export did not bind the station tabletop")
 
 
+def disk_light(stage, path, spec, intensity):
+    """Render a local disk source and an optional author-supplied luminous surface."""
+    light = UsdLux.DiskLight.Define(stage, path + "/Source")
+    light.AddTranslateOp().Set(Gf.Vec3d(*spec["xyz"]))
+    x, y, z, w = spec["xyzw"]
+    light.AddOrientOp().Set(Gf.Quatf(w, x, y, z))
+    light.CreateRadiusAttr(spec["radius"])
+    color = Gf.Vec3f(*spec["color"])
+    light.CreateColorAttr(color)
+    light.CreateIntensityAttr(intensity)
+    if "surface" in spec:
+        data = spec["surface"]
+        mesh = UsdGeom.Mesh.Define(stage, path + "/Mesh")
+        mesh.CreatePointsAttr(data["vertices"])
+        mesh.CreateFaceVertexCountsAttr([3] * len(data["faces"]))
+        mesh.CreateFaceVertexIndicesAttr(np.ravel(data["faces"]).tolist())
+        mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+        mesh.CreateDoubleSidedAttr(True)
+        mat = UsdShade.Material.Define(stage, path + "/Material")
+        shader = UsdShade.Shader.Define(stage, path + "/Material/Surface")
+        shader.CreateIdAttr("UsdPreviewSurface")
+        shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*data["color"]))
+        shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(color * intensity)
+        mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+        UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mat)
+
+
 def lighting(stage):
     dome = UsdLux.DomeLight.Define(stage, "/root/Dome")
     dome.GetIntensityAttr().Set(186.0)

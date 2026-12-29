@@ -54,6 +54,22 @@ def start(gpu):
     )
 
 
+def light_attributes(stage, path):
+    source = stage.GetPrimAtPath(path + "/Source")
+    shader = stage.GetPrimAtPath(path + "/Material/Surface")
+    emission = shader.GetAttribute("inputs:emissiveColor") if shader else None
+    return source.GetAttribute("inputs:intensity"), source.GetAttribute("inputs:color").Get(), emission
+
+
+def update_lights(lights, levels):
+    for (intensity, color, emission), level in zip(lights, levels, strict=True):
+        power = float(level)
+        if intensity.Get() != power:
+            intensity.Set(power)
+            if emission:
+                emission.Set(color * power)
+
+
 def serve(app, client, meta):
     import carb
     import cv2
@@ -138,6 +154,7 @@ def serve(app, client, meta):
     cfg.set("/rtx/rtpt/maxVolumeBounces", 15)
 
     transforms = [stage.GetPrimAtPath(p).GetAttribute("xformOp:transform") for p in meta["transforms"]]
+    lights = [light_attributes(stage, path) for path in meta.get("lights", ())]
     cloth = []
     for path, count in meta["cloth"].values():
         mesh = UsdGeom.Mesh.Get(stage, path)
@@ -182,6 +199,8 @@ def serve(app, client, meta):
             with Sdf.ChangeBlock():
                 for attr, mat in zip(transforms, matrices, strict=True):
                     attr.Set(Gf.Matrix4d(mat.tolist()))
+                if lights:
+                    update_lights(lights, np.frombuffer(stream.read(len(lights) * 4), dtype="<f4"))
                 for points, extent, faces, triangles, count in cloth:
                     q = np.frombuffer(stream.read(count * 12), dtype="<f4").reshape(count, 3)
                     points.Set(Vt.Vec3fArray.FromNumpy(q))

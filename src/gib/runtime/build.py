@@ -140,6 +140,8 @@ def compile_scene(folder, station, scenes):
         kind = part["kind"]
         if kind == "mesh":
             data["bodies"][name] = body(folder, name, part)
+            if "light" in part:
+                data.setdefault("lights", {})[name] = part["light"]
         elif kind == "cord":
             data.setdefault("cord", {})[name] = {k: v for k, v in part.items() if k not in ("kind", "nodes")}
         elif kind == "cloth":

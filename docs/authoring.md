@@ -24,6 +24,7 @@ Use `from gib.sdk import Scene, Camera`. All asset positions are in metres relat
 | `Camera(eye, target, up, fx, fy, cx, cy)` | External pinhole. Supply eye and target. Up defaults to +z. Use a nonparallel up vector for a vertical view. Optional intrinsics in pixels inherit the station values. |
 | `scene.mesh(name, mesh, xyz=..., mass=...)` | A local trimesh.Trimesh, mass in kg, optional xyzw, fixed, friction, linear RGB, roughness, metallic and a list of convex collision meshes in hulls. Default collision uses one convex hull. Pass explicit pieces for concave cavities. |
 | `scene.visual(name, mesh, ...)` | Attach another visible surface in the local frame of an existing rigid body. It shares the body's motion and leaves mass, inertia and collision shapes unchanged. |
+| `scene.light(name, xyz=..., radius=..., color=..., intensity=...)` | One disk emitter per rigid body. Supply its centre and radius in metres and linear RGB in [0, 1]. Optional `xyzw` rotates the local −z emission direction. |
 | `scene.box(name, size, xyz=..., mass=...)` | Full side lengths and mesh options. Uses a box collider. |
 | `scene.rope(name, nodes, radius=..., node_mass=...)` | Ordered Nx3 nodes, metres, kg per moving node, optional friction, pinned node indices and 0–255 sRGB. |
 | `scene.cloth(name, nodes, triangles, color=...)` | Nx3 nodes, zero-based triangle indices, single or per-triangle 0–255 sRGB. Material inputs include density in kg/m², mu, young, thickness, damping and radius. |
@@ -33,6 +34,12 @@ Check the [asset scale and task name](../CONTRIBUTING.md#asset-scale-and-task-na
 The YAM frame combines a 1280×720 external view and two 640×360 wrist views below it. Franka uses its original 960×720 external observation. Keep all raw views at station calibration and native resolution. The agent can crop or zoom its own copies. Only goal layouts may override the external camera. Calibration is supplied in robot.camera for live observations and robot.goal_cameras for goals in attachment order. The sandbox camera module projects points using the live external view.
 
 The robot can review a goal with `observe_goal(index=2)` or `observe_goal(label="detail")`. Use one selector. Indexing starts at 1 and omitting the selector returns the first goal. Each reply includes the label, 1-based index, image path and external calibration. Attachment order is independent of the number of physical cameras in a live observation. Choose labels that make the relationship between multiple views or stages clear.
+
+### Light intensity
+
+Use a nonnegative constant or a `gib.sdk.PoseMap`. For example, `PoseMap("b", "a", "translation", axis=(1, 0, 0), breaks=(0.03, 0.06), values=(50, 125, 20))` selects an intensity from the displacement of b along a's local x axis. The values apply up to and including 3 cm, then up to and including 6 cm, then above 6 cm. Use `"twist"` for signed rotation in radians about the specified unit axis. Both inputs must be moving rigid bodies. The renderer samples the current pose at each exposure.
+
+Pass `surface=(mesh, diffuse_rgb)` to add a double-sided emissive surface. Supply a triangle mesh in the body's local frame and its linear diffuse color. The surface emits the source color scaled by intensity and adds no contacts. Keep the declaration identical across layouts.
 
 ### Glass and multiple surfaces
 

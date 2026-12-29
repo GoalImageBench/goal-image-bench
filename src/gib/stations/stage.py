@@ -1,4 +1,7 @@
-"""Export Newton geometry once. Only transforms, optics and cloth points change per exposure."""
+"""Export Newton geometry once. Update poses, optics, light intensity and cloth per exposure."""
+
+from bisect import bisect_left
+from math import atan2
 
 import newton as nt
 import numpy as np
@@ -7,7 +10,7 @@ from newton.viewer import ViewerUSD
 from pxr import Gf, UsdGeom
 from scipy.spatial.transform import Rotation
 
-from .materials import lighting, prepare_model, tabletop
+from .materials import disk_light, lighting, prepare_model, tabletop
 
 
 def matrices(q, scale=None):
@@ -20,13 +23,31 @@ def matrices(q, scale=None):
     return mats
 
 
+def sample(mapping, ids, transforms):
+    """Evaluate a pose map on the current USD row transforms, including after a rewind."""
+    a = transforms[ids[mapping["body"]]]
+    b = transforms[ids[mapping["reference"]]]
+    axis = mapping["axis"]
+    if mapping["motion"] == "translation":
+        x = axis @ b[:3, :3] @ (a[3, :3] - b[3, :3])
+    elif mapping["motion"] == "twist":
+        r = b[:3, :3] @ a[:3, :3].T
+        # For a relative quaternion (v,w), these are 4*w*(v.axis) and 2*(w*w-(v.axis)**2).
+        skew = (r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1])
+        x = atan2(sum(u * v for u, v in zip(skew, axis, strict=True)), r.trace() - axis @ r @ axis)
+    else:
+        raise ValueError("Unsupported pose map")
+    return mapping["values"][bisect_left(mapping["breaks"], x)]
+
+
 def export(world, folder, segments, cameras):
     prepare_model(world)
     model = world.model
     usd = ViewerUSD(str(folder / "scene.usdc"), fps=30)
     stage = usd.stage
     bodies = []
-    for i, mat in enumerate(matrices(world.state.body_q.numpy())):
+    transforms = matrices(world.state.body_q.numpy())
+    for i, mat in enumerate(transforms):
         path = f"/root/body{i}"
         UsdGeom.Xform.Define(stage, path).AddTransformOp().Set(Gf.Matrix4d(mat.tolist()))
         bodies.append(path)
@@ -98,10 +119,26 @@ def export(world, folder, segments, cameras):
         cam.AddTransformOp().Set(Gf.Matrix4d(1))
     tabletop(stage, world)
     lighting(stage)
+    dynamic = []
+    for i, (name, spec) in enumerate(world.meta.get("lights", {}).items()):
+        parent = bodies[world.ids[name]] if name in world.ids else "/root"
+        path = f"{parent}/Emitter{i}"
+        mount = UsdGeom.Xform.Define(stage, path)
+        if name not in world.ids:
+            pose = world.meta["bodies"][name]["pose"]
+            mount.AddTransformOp().Set(Gf.Matrix4d(matrices(np.array([pose]))[0].tolist()))
+        intensity = spec["intensity"]
+        if isinstance(intensity, dict):
+            dynamic.append(path)
+            intensity = sample(intensity, world.ids, transforms)
+        disk_light(stage, path, spec, intensity)
     stage.GetRootLayer().Save()
-    return dict(
+    meta = dict(
         transforms=bodies + [paths[i] for i in segments] + list(cameras),
         cameras=cameras,
         cloth=cloth,
         glass={paths[i]: v for i, v in world.glass.items()},
     )
+    if dynamic:
+        meta["lights"] = dynamic
+    return meta

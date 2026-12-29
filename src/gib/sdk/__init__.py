@@ -41,6 +41,46 @@ class Camera:
         return dict(default, C=eye.tolist(), K=K.tolist(), R=R.tolist())
 
 
+@dataclass(frozen=True, slots=True)
+class PoseMap:
+    """Piecewise constant values indexed by relative displacement (m) or twist (rad)."""
+
+    body: str
+    reference: str
+    motion: str
+    axis: tuple
+    breaks: tuple
+    values: tuple
+
+    def data(self, objects):
+        for key in (self.body, self.reference):
+            part = objects.get(key)
+            if part is None or part["kind"] != "mesh" or part["fixed"]:
+                raise ValueError(f"Expected a moving rigid body for {key}")
+        if self.body == self.reference or self.motion not in ("translation", "twist"):
+            raise ValueError("Use translation or twist between distinct bodies")
+        axis, edges, values = (np.asarray(v, float) for v in (self.axis, self.breaks, self.values))
+        if axis.shape != (3,) or not np.isclose(np.linalg.norm(axis), 1):
+            raise ValueError("Expected a unit axis in the reference frame")
+        if (
+            edges.ndim != 1
+            or not len(edges)
+            or not np.isfinite(edges).all()
+            or not (np.diff(edges) > 0).all()
+            or values.shape != (len(edges) + 1,)
+            or not np.isfinite(values).all()
+        ):
+            raise ValueError("Use increasing finite breaks and one finite value per interval")
+        return dict(
+            body=self.body,
+            reference=self.reference,
+            motion=self.motion,
+            axis=axis.tolist(),
+            breaks=edges.tolist(),
+            values=values.tolist(),
+        )
+
+
 @dataclass(slots=True)
 class Scene:
     camera: Camera | None = None
@@ -101,6 +141,48 @@ class Scene:
         body["visuals"].append(
             dict(mesh=mesh, color=color, roughness=roughness, metallic=metallic, glass_ior=glass_ior)
         )
+
+    def light(self, name, *, xyz, xyzw=(0, 0, 0, 1), radius, color, intensity, surface=None):
+        """Attach a disk emitter facing local -Z and optionally an emissive mesh in body coordinates."""
+
+        def rgb(value):
+            v = np.asarray(value, float)
+            if v.shape != (3,) or not np.isfinite(v).all() or min(v) < 0 or max(v) > 1:
+                raise ValueError("Expected a linear RGB color in [0, 1]")
+            return v.tolist()
+
+        body = self.objects.get(name)
+        if body is None or body["kind"] != "mesh" or "light" in body:
+            raise ValueError("Attach one disk to an existing rigid body")
+        xyz, xyzw = np.asarray(xyz, float), np.asarray(xyzw, float)
+        if xyz.shape != (3,) or not np.isfinite(xyz).all() or not isfinite(radius) or radius <= 0:
+            raise ValueError("Use a finite position and positive finite radius")
+        if xyzw.shape != (4,) or not np.isclose(np.linalg.norm(xyzw), 1):
+            raise ValueError("Expected a unit quaternion")
+        power = intensity.data(self.objects) if isinstance(intensity, PoseMap) else float(intensity)
+        levels = power["values"] if isinstance(power, dict) else [power]
+        if min(levels) < 0 or max(levels) > np.finfo("f").max or not np.isfinite(levels).all():
+            raise ValueError("Expected nonnegative intensities representable as finite float32")
+        spec = dict(
+            xyz=xyz.tolist(),
+            xyzw=xyzw.tolist(),
+            radius=float(radius),
+            color=rgb(color),
+            intensity=power,
+        )
+        if surface is not None:
+            mesh, diffuse = surface
+            if (
+                mesh.is_empty
+                or not np.isfinite(mesh.vertices).all()
+                or mesh.faces.min() < 0
+                or mesh.faces.max() >= len(mesh.vertices)
+            ):
+                raise ValueError("Expected a nonempty finite triangle mesh with valid indices")
+            spec["surface"] = dict(
+                vertices=mesh.vertices.tolist(), faces=mesh.faces.tolist(), color=rgb(diffuse)
+            )
+        body["light"] = spec
 
     def box(self, name, size, **kw):
         import trimesh
