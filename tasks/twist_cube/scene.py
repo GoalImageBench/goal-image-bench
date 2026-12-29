@@ -165,13 +165,9 @@ def pedestal(scene):
 
 
 def camera(label):
-    if label == "initial":
-        return None
     if label == "reverse":
         return Camera((0, 0.39, 0.164), (0, -0.065, 0.088), fx=1370, fy=1370, cx=640, cy=360)
-    if label == "front":
-        return Camera((0, -0.54, 0.146), (0, -0.065, 0.088), fx=1440, fy=1440, cx=640, cy=360)
-    return Camera((0.014, -0.185, 0.59), (0, -0.065, 0.104), fx=1770, fy=1770, cx=640, cy=360)
+    return None
 
 
 def retainer():
