@@ -7,3 +7,6 @@ time_limit_s = 900
 
 [images]
 goals = ["goal"]
+
+[submission]
+evaluation = "261230-040048-toy_repair-eval-codex-e4b8b12b252f"
