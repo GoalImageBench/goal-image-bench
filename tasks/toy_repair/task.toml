@@ -1,0 +1,9 @@
+[task]
+id = "toy_repair"
+name = "Arrange a toy car repair bench"
+version = "1.0.0"
+station = "franka"
+time_limit_s = 900
+
+[images]
+goals = ["goal"]
