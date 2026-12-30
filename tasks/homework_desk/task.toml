@@ -1,0 +1,9 @@
+[task]
+id = "homework_desk"
+name = "Set up a homework desk with a clock and calculator"
+version = "1.0.0"
+station = "franka"
+time_limit_s = 900
+
+[images]
+goals = ["goal"]
