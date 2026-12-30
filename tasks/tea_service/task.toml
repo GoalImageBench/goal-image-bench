@@ -1,0 +1,9 @@
+[task]
+id = "tea_service"
+name = "Set out tea for three beside a notebook"
+version = "1.0.0"
+station = "franka"
+time_limit_s = 900
+
+[images]
+goals = ["goal"]
