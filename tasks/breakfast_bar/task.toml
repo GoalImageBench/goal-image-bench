@@ -7,3 +7,6 @@ time_limit_s = 900
 
 [images]
 goals = ["goal"]
+
+[submission]
+evaluation = "261230-181437-breakfast_bar-eval-codex-ff053985a374"
