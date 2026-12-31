@@ -7,3 +7,6 @@ time_limit_s = 900
 
 [images]
 goals = ["goal"]
+
+[submission]
+evaluation = "261230-180456-tea_service-eval-codex-dd842206f244"
