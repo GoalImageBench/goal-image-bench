@@ -48,6 +48,8 @@ A crossing is identified by the closed loop that the cable makes there and by th
 
 ## Checks
 
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 40.577 s with identical records and no wrist safety event. After the six motions the score was 0, 0, 0.28, 0, 0.50 and 1.00. The fourth is 0 because the left hand still holds its end.
+
 `python tasks/harness_routing/test_score.py DIR` reads `frames.jsonl` and `goals.json` of a reference run and edits copies of the last samples.
 
 | Outcome | Score |
@@ -68,6 +70,10 @@ The initial cable moves by less than 0.3 mm in the first second and then lies st
 - The scorer sees the centre line of the cable. It does not measure how tight the cable lies against the pegs.
 - The pegs and the board are fixed, so the cable cannot pull them over.
 - Contacts are sampled at 30 Hz. A brief touch between samples can be missed.
+
+## Review evidence
+
+`assets/rollout-final.png` is the last frame of the selected Opus-5.6 High x Claude Code run, which scored 1.0. It is for reviewers only. The scene, reference, scorer and model never read it.
 
 ## Provenance
 

@@ -7,3 +7,6 @@ time_limit_s = 900
 
 [images]
 goals = ["routed_close", "routed"]
+
+[submission]
+evaluation = "261231-083247-harness_routing-eval-claude-654e5a9eca71"
