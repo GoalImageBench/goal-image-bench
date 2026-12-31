@@ -15,7 +15,7 @@ Both goals show the same state. Neither picture shows the order of work or that 
 | Stone | Size (mm) | Mass (g) | Stands on | Start |
 |---|---|---:|---|---|
 | base, grey | 115 × 76 × 38 | 651 | table | in place |
-| neck, brown | 52 × 42 × 45 | 190 | base | on its side, 78° from its final attitude |
+| neck, brown | 53 × 42 × 45 | 193 | base | on its side, 78° from its final attitude |
 | slab, blue-green | 141 × 53 × 16 | 258 | neck | flat |
 | weight, dark basalt | 64 × 52 × 46 | 329 | short end of the slab | on its side, 76° from its final attitude |
 | far, cream | 50 × 36 × 26 | 79 | long end of the slab | flat |
@@ -60,7 +60,7 @@ The initial scene scores 0 and every stone in it lies still on a flat, with its 
 
 ## Checks
 
-`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.243 s with identical records and no wrist safety event. The largest final joint errors were 1.3 mm and 1.0°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.310 s with identical records and no wrist safety event. The largest final joint errors were 1.0 mm and 1.2°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
 
 The cairn forgives small placement errors. In a test in physics the reference put every stone down off its place by a fixed distance, each in its own random direction.
 
@@ -68,7 +68,7 @@ The cairn forgives small placement errors. In a test in physics the reference pu
 |---|---:|---|
 | 2 mm | 4 of 4 | 1.0 |
 | 4 mm | 4 of 4 | 0.99 to 1.0 |
-| 6 mm | 3 of 4 | 0.72 to 0.93, the fourth 0 |
+| 6 mm | 3 of 4 | 0.73 to 0.93, the fourth 0.15 |
 
 Wrong stacks, settled for 3 s in physics from an edited goal layout:
 
