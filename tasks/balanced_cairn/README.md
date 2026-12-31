@@ -1,6 +1,6 @@
 # Balance six river stones into a counterweighted cairn
 
-Stack six river stones into a freestanding cairn 169 mm tall. The long slab sits far off centre on a narrow stone and cannot stay there by itself. A heavy dark stone on its short end holds it down, and only then can the far end carry its own stone. The stones have no simple names and no regular faces, so the pictures say which stone goes where, which side is up and how each is turned.
+Stack six river stones into a freestanding cairn 164 mm tall. The long slab sits far off centre on a narrow stone and cannot stay there by itself. A heavy dark stone on its short end holds it down, and only then can the far end carry its own stone. The stones have no simple names and no regular faces, so the pictures say which stone goes where, which side is up and how each is turned.
 
 ## Reading the pictures
 
@@ -15,7 +15,7 @@ Both goals show the same state. Neither picture shows the order of work or that 
 | Stone | Size (mm) | Mass (g) | Stands on | Start |
 |---|---|---:|---|---|
 | base, grey | 115 × 76 × 38 | 651 | table | in place |
-| neck, brown | 53 × 42 × 50 | 203 | base | on its side, 78° from its final attitude |
+| neck, brown | 52 × 42 × 45 | 190 | base | on its side, 78° from its final attitude |
 | slab, blue-green | 141 × 53 × 16 | 258 | neck | flat |
 | weight, dark basalt | 64 × 52 × 46 | 329 | short end of the slab | on its side, 76° from its final attitude |
 | far, cream | 50 × 36 × 26 | 79 | long end of the slab | flat |
@@ -23,15 +23,15 @@ Both goals show the same state. Neither picture shows the order of work or that 
 
 `stones.py` builds each stone as a lopsided superellipsoid worn by a few planes. Densities are 2.60 to 2.72 g/cm³, and 3.00 for the basalt. The contact shape is one convex hull with at most 62 vertices. The visible surface is that hull with its creases rounded, and it lies at most 1.8 mm inside. All stones move freely, with a friction coefficient of 0.7. Nothing is glued, pinned or constrained.
 
-The top of the neck reaches 11 mm to either side of its axis along the slab. The combined centre of mass of what it carries, measured towards the long end, decides whether the slab stays:
+The top of the neck reaches 16 mm to either side of its axis along the slab. The combined centre of mass of what it carries, measured towards the long end, decides whether the slab stays:
 
 | On the neck | Centre of mass (mm) | |
 |---|---:|---|
-| slab | 27.0 | tips |
-| slab, far | 37.3 | tips |
-| slab, weight | −4.2 | stays |
+| slab | 21.0 | tips |
+| slab, far | 31.5 | tips |
+| slab, weight | −3.5 | stays |
 | slab, weight, far | 4.7 | stays |
-| all four | 2.2 | stays |
+| all four | 2.7 | stays |
 
 The reference solves the arm kinematics offline and sends five `move_j` paths. The left hand turns the neck upright onto the base. It then lays the slab on the neck and keeps hold of it while the right hand turns the counterweight upright onto the short end. The left hand lets go and sets the far stone. The right hand adds the cap. Each grasp closes on two worn side flats, 28 to 50 mm apart. Joint targets include the sag caused by the payload.
 
@@ -62,6 +62,14 @@ The initial scene scores 0 and every stone in it lies still on a flat, with its 
 
 `gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.243 s with identical records and no wrist safety event. The largest final joint errors were 1.3 mm and 1.0°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
 
+The cairn forgives small placement errors. In a test in physics the reference put every stone down off its place by a fixed distance, each in its own random direction.
+
+| Error of every stone | Runs that stood | Scores |
+|---|---:|---|
+| 2 mm | 4 of 4 | 1.0 |
+| 4 mm | 4 of 4 | 0.99 to 1.0 |
+| 6 mm | 3 of 4 | 0.72 to 0.93, the fourth 0 |
+
 Wrong stacks, settled for 3 s in physics from an edited goal layout:
 
 | Outcome | Score |
@@ -84,10 +92,6 @@ A separate robot run released the slab before the counterweight was down. The sl
 - A wrongly turned counterweight also costs the cap its points, because the cap is judged against the stone below it.
 - Contacts are sampled at 30 Hz. A brief touch between samples can be missed.
 - Every stone is a single convex body, so the pits and hollows of real stones are absent.
-
-## Review evidence
-
-`assets/rollout-final.png` is the last frame of the selected Opus-5.6 High x Claude Code run, which scored 0.10406. It is for reviewers only. The scene, reference, scorer and model never read it.
 
 ## Provenance
 

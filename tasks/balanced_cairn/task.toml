@@ -8,5 +8,3 @@ time_limit_s = 900
 [images]
 goals = ["cairn_close", "cairn"]
 
-[submission]
-evaluation = "261231-065601-balanced_cairn-eval-claude-86cd571d4835"

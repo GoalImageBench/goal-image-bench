@@ -8,7 +8,7 @@ CENTER = np.array([0.0, -45.0])
 YAW = 220.0  # heading of the base stone
 SLAB_AZ = 172.0  # the long arm of the slab points left
 LONG = np.array([np.cos(np.deg2rad(SLAB_AZ)), np.sin(np.deg2rad(SLAB_AZ)), 0.0])
-SLAB_OUT, WEIGHT_IN, FAR_OUT = 27.0, 29.0, 71.0  # distances from the axis of the neck along the slab
+SLAB_OUT, WEIGHT_IN, FAR_OUT = 21.0, 23.0, 66.0  # distances from the axis of the neck along the slab
 
 
 def align(a, b):
