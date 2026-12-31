@@ -1,4 +1,4 @@
-"""Six river stones on the bare worktop. Geometry comes from stones.py, poses from layout.py."""
+"""Ten river stones on the bare worktop. Geometry comes from stones.py, poses from layout.py."""
 
 from functools import lru_cache
 
@@ -13,11 +13,15 @@ from gib.sdk import Camera, Scene
 
 # base colour, vein colour, vein direction, vein offset, speckle strength
 LOOK = {
-    "base": ((0.40, 0.41, 0.42), (0.80, 0.78, 0.74), (0.35, 0.5, 0.8), 6.0, 0.10),
-    "neck": ((0.56, 0.44, 0.35), (0.36, 0.25, 0.19), (0.25, 0.1, 0.95), 5.0, 0.12),
-    "slab": ((0.30, 0.35, 0.36), (0.72, 0.74, 0.70), (0.9, 0.42, 0.1), 22.0, 0.07),
-    "weight": ((0.17, 0.18, 0.20), (0.75, 0.73, 0.70), (0.7, 0.55, 0.45), 3.0, 0.08),
-    "far": ((0.62, 0.58, 0.50), (0.42, 0.30, 0.22), (0.8, 0.55, 0.2), 4.0, 0.13),
+    "base_l": ((0.40, 0.41, 0.42), (0.80, 0.78, 0.74), (0.35, 0.5, 0.8), 6.0, 0.10),
+    "neck_l": ((0.56, 0.44, 0.35), (0.36, 0.25, 0.19), (0.25, 0.1, 0.95), 5.0, 0.12),
+    "slab_l": ((0.45, 0.30, 0.27), (0.80, 0.72, 0.66), (0.9, -0.42, 0.1), 22.0, 0.07),
+    "weight_l": ((0.24, 0.30, 0.24), (0.72, 0.76, 0.62), (0.7, -0.55, 0.45), 3.0, 0.08),
+    "base_r": ((0.47, 0.44, 0.39), (0.27, 0.25, 0.23), (0.35, -0.5, 0.8), 6.0, 0.10),
+    "neck_r": ((0.40, 0.44, 0.36), (0.74, 0.74, 0.62), (0.25, -0.1, 0.95), 5.0, 0.12),
+    "slab_r": ((0.30, 0.35, 0.36), (0.72, 0.74, 0.70), (0.9, 0.42, 0.1), 22.0, 0.07),
+    "weight_r": ((0.17, 0.18, 0.20), (0.75, 0.73, 0.70), (0.7, 0.55, 0.45), 3.0, 0.08),
+    "span": ((0.62, 0.58, 0.50), (0.42, 0.30, 0.22), (0.8, 0.55, 0.2), 4.0, 0.13),
     "cap": ((0.60, 0.33, 0.25), (0.85, 0.74, 0.66), (0.3, 0.9, 0.3), 3.0, 0.10),
 }
 
@@ -85,13 +89,13 @@ def stone(name):
     return mesh
 
 
-# Low and close, from the front edge of the table: the neck, its seat and the undersides are in view.
-CLOSE = dict(eye=(0.06, -0.43, 0.25), target=(-0.012, -0.045, 0.085), fx=1250, fy=1250)
+# Low and close, from the front edge of the table: both necks, the undersides and the gap under the span are in view.
+CLOSE = dict(eye=(0.05, -0.50, 0.20), target=(0.0, -0.045, 0.07), fx=1250, fy=1250)
 
 
 def setup(label: str) -> Scene:
-    s = Scene(camera=Camera(**CLOSE) if label == "cairn_close" else None)
-    for name, (p, r) in (g.opening() if label == "initial" else g.cairn()).items():
+    s = Scene(camera=Camera(**CLOSE) if label == "bridge_close" else None)
+    for name, (p, r) in (g.opening() if label == "initial" else g.bridge()).items():
         solid = trimesh.convex.convex_hull(st.hull(name) / 1000)
         s.mesh(
             name, stone(name), xyz=np.asarray(p) / 1000, xyzw=r.as_quat(), mass=st.inertia(name)[0],

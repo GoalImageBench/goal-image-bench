@@ -17,7 +17,8 @@ rows = [json.loads(line) for line in (run / "frames.jsonl").open()]
 goals = json.loads((run / "goals.json").read_text())
 score = runpy.run_path(str(Path(__file__).with_name("score.py")))["score"]
 tail = rows[-20:]
-ABOVE = {"neck": ["slab", "weight", "far", "cap"], "slab": ["weight", "far", "cap"], "weight": ["cap"], "far": [], "cap": []}
+ABOVE = {"slab_l": ["weight_l", "span", "cap"], "slab_r": ["weight_r", "span", "cap"], "span": ["cap"]}
+BASES = ("base_l", "base_r")
 
 
 def progress(edit=None, frames=tail):
@@ -64,24 +65,29 @@ def drift(f):
 
 yaw = lambda d: R.from_euler("z", d, degrees=True)
 flip = R.from_euler("x", 180, degrees=True)
-every = ["base", *ABOVE["neck"], "neck"]
+every = [*BASES, *score(tail, goals)["components"]]
+every = list(dict.fromkeys(every))
+right = ["base_r", "neck_r", "slab_r", "weight_r"]
 cases = [  # name, edit, lowest and highest accepted score
     ("finished", None, 1, 1),
-    ("whole cairn moved 80 mm and turned 57 degrees", move(every, yaw(57), (70, -40, 0)), 1, 1),
-    ("cap turned 180 degrees", move(["cap"], yaw(180)), 0.8, 0.8),
-    ("cap upside down", move(["cap"], flip), 0.8, 0.8),
-    ("counterweight turned 90 degrees under the cap", move(["weight"], yaw(90)), 0.6, 0.6),
-    ("neck turned 180 degrees", move(["neck"], yaw(180)), 0.6, 0.6),
-    ("upper cairn turned 180 degrees on the neck", move(["slab", *ABOVE["slab"]], yaw(180), about="neck"), 0.75, 0.75),
-    ("slab slid 14 mm", move(["slab", *ABOVE["slab"]], yaw(0), (14, 0, 0)), 0.76, 0.95),
-    ("far stone and cap swapped", swap("far", "cap"), 0.6, 0.6),
-    ("counterweight and far stone swapped", swap("weight", "far"), 0.4, 0.4),
-    ("gripper still on the slab", touch("left_yam_tip_left", "slab"), 0.15, 0.15),
-    ("slab propped by a stone from below", touch("slab", "base"), 0, 0.15),
-    ("far stone leaning on the counterweight", touch("far", "weight"), 0.4, 0.4),
-    ("slab touching the table", touch("slab", "world"), 0.15, 0.15),
-    ("no load from slab to neck", lose("slab", "neck"), 0.15, 0.15),
-    ("cap still sliding", drift, 0.8, 0.8),
+    ("whole bridge moved 80 mm and turned 57 degrees", move(every, yaw(57), (70, -40, 0)), 1, 1),
+    ("cap turned 180 degrees", move(["cap"], yaw(180)), 0.82, 0.82),
+    ("cap upside down", move(["cap"], flip), 0.82, 0.82),
+    ("span turned 180 degrees under the cap", move(["span"], yaw(180)), 0.55, 0.55),
+    ("left counterweight turned 90 degrees", move(["weight_l"], yaw(90)), 0.9, 0.9),
+    ("right base turned 180 degrees under the neck", move(["base_r"], yaw(180)), 0.9, 0.9),
+    ("right half 14 mm too far out", move(right, yaw(0), (14, 0, 0)), 0.7, 0.9),
+    ("right half 25 mm too far out", move(right, yaw(0), (25, 0, 0)), 0.68, 0.68),
+    ("the two necks exchanged", swap("neck_l", "neck_r"), 0.05, 0.05),
+    ("the two counterweights exchanged", swap("weight_l", "weight_r"), 0.8, 0.8),
+    ("span and cap exchanged", swap("span", "cap"), 0.55, 0.55),
+    ("span resting on the left half only", lose("span", "slab_r"), 0.55, 0.55),
+    ("span leaning on a counterweight", touch("span", "weight_l"), 0.4, 0.55),
+    ("gripper still on the left slab", touch("right_yam_tip_left", "slab_l"), 0.35, 0.35),
+    ("left slab propped by a stone from below", touch("slab_l", "base_l"), 0, 0.35),
+    ("left slab touching the table", touch("slab_l", "world"), 0.35, 0.35),
+    ("no load from left slab to neck", lose("slab_l", "neck_l"), 0.35, 0.35),
+    ("cap still sliding", drift, 0.82, 0.82),
 ]
 if __name__ == "__main__":
     bad = 0

@@ -12,14 +12,18 @@ SQUEEZE = 7.0  # mm of commanded overlap, about 17 N per pad
 # arm, approach tilt from the stone's own vertical towards local x (degrees), TCP offset from the
 # centre of mass along local x and along the approach axis (mm)
 GRASP = {
-    "neck": ("left", -32.0, 0.0, 0.0),
-    "slab": ("left", 0.0, 30.0, -11.5),
-    "weight": ("right", 32.0, 0.0, 0.0),
-    "far": ("left", 15.0, 0.0, -8.5),
+    "neck_l": ("left", -32.0, 0.0, 0.0),
+    "slab_l": ("right", 25.0, -42.0, -12.5),
+    "weight_l": ("left", -32.0, 0.0, 0.0),
+    "neck_r": ("right", 32.0, 0.0, 0.0),
+    "slab_r": ("left", -25.0, 42.0, -12.5),
+    "weight_r": ("right", 32.0, 0.0, 0.0),
+    "base_r": ("right", 0.0, 0.0, -12.0),
+    "span": ("left", 10.0, 0.0, -8.5),
     "cap": ("right", 15.0, 0.0, -8.5),
 }
 # Drop points in mm. They make up for friction in the joint drives.
-TRIM = {k: np.zeros(3) for k in GRASP} | {"neck": np.array([2.0, -1.0, 0.0]), "slab": np.array([-2.5, 1.5, 0.0])}
+TRIM = {k: np.zeros(3) for k in GRASP}
 
 
 def jaw(name):
@@ -53,7 +57,7 @@ def tcp(name, pose, flip):
 class Hands(Duo):
     def __init__(self):
         super().__init__()
-        self.start, self.goal = g.opening(), g.cairn()
+        self.start, self.goal = g.opening(), g.bridge()
         self.flip = {}
 
     def turn(self, name):
@@ -88,8 +92,11 @@ class Hands(Duo):
         kg, com = st.inertia(name)
         self.load[arm] = (kg * share, tuple(r.inv().apply(com - p)))
 
-    def pick(self, name):
+    def pick(self, name, via=None):
         self.turn(name)
+        if via:  # round the counterweight instead of over it
+            _, rot, w = tcp(name, self.start[name], self.flip[name])
+            self.to(**{GRASP[name][0]: (np.array(via, float), rot, min(93.0, w + 2 * CLEAR))})
         self.at(name, self.start, 90, False)
         self.at(name, self.start, 25, False, 1)
         self.at(name, self.start, 0, False, 2)
@@ -116,28 +123,35 @@ class Hands(Duo):
 
 def actions():
     d = Hands()
-    d.pick("neck")
-    d.place("neck")
-    d.leave("neck")
-    yield d.flush()
-    d.pick("slab")
-    d.place("slab")
-    d.hold(1)
-    yield d.flush()
-    # The slab tips over by itself. The left hand keeps it level until the counterweight is down.
-    d.pick("weight")
-    d.place("weight")
-    d.leave("weight")
+    d.pick("base_r", via=(200, -150, 170))
+    d.place("base_r")
+    d.leave("base_r")
     d.to(right="home")
     yield d.flush()
-    d.leave("slab")
-    d.pick("far")
-    d.place("far")
-    d.leave("far")
-    d.to(left="home")
-    yield d.flush()
-    d.pick("cap")
-    d.place("cap")
-    d.leave("cap")
-    d.to(right="home")
-    yield d.flush()
+    for k in ("_l", "_r"):
+        own = GRASP["neck" + k][0]  # the arm on the outside of this half
+        other = GRASP["slab" + k][0]
+        d.pick("neck" + k)
+        d.place("neck" + k)
+        d.leave("neck" + k)
+        d.to(**{own: "home"})
+        yield d.flush()
+        d.pick("slab" + k)
+        d.place("slab" + k)
+        d.hold(1)
+        yield d.flush()
+        # The slab tips over by itself. One hand keeps it level until the counterweight is down.
+        d.pick("weight" + k)
+        d.place("weight" + k)
+        d.leave("weight" + k)
+        d.to(**{own: "home"})
+        yield d.flush()
+        d.leave("slab" + k)
+        d.to(**{other: "home"})
+        yield d.flush()
+    for name in ("span", "cap"):
+        d.pick(name)
+        d.place(name)
+        d.leave(name)
+        d.to(**{GRASP[name][0]: "home"})
+        yield d.flush()

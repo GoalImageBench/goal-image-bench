@@ -1,4 +1,4 @@
-"""Six procedural river stones. Millimetres, each in the frame it has in the finished cairn (z up).
+"""Ten procedural river stones. Millimetres, each in the frame it has in the finished bridge (z up).
 
 A stone is the unit ball of a convex gauge: a lopsided superellipsoid combined in a p-norm with worn
 half-spaces. The p-norm keeps the body strictly convex and rounds the edges between the flats.
@@ -10,7 +10,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 # axes: +x, -x, +y, -y, +z, -z semi-axes. facets: name -> (azimuth, elevation, distance), degrees and mm.
-SPEC = {
+SHAPES = {
     "base": dict(
         axes=(60, 66, 44, 42, 30, 30), q=2.6, p=16, rho=2.70,
         facets=dict(down=(0, -90, 17), up=(70, 86, 19), a=(95, 6, 37), b=(262, 4, 36), c=(18, 18, 50), d=(160, 22, 53), e=(215, 8, 50)),
@@ -27,14 +27,29 @@ SPEC = {
         axes=(36, 33, 30, 33, 31, 31), q=2.6, p=16, rho=3.00,
         facets=dict(down=(0, -90, 21), up=(140, 85, 23), a=(92, -3, 25), b=(268, 5, 24.5), rest=(0, -14, 28), c=(205, 25, 30), d=(150, -22, 30)),
     ),
-    "far": dict(
-        axes=(27, 24, 21, 20, 17, 17), q=2.5, p=14, rho=2.60,
-        facets=dict(down=(0, -90, 11), up=(30, 80, 12.5), a=(85, 0, 17), b=(262, 6, 16.5), c=(330, 25, 21)),
+    "span": dict(
+        axes=(58, 54, 21, 22, 15, 15), q=2.8, p=16, rho=2.66,
+        facets=dict(down=(0, -90, 10), up=(200, 88, 11), a=(92, 2, 17.5), b=(268, -1, 17), c=(12, 20, 51), d=(170, 14, 49)),
     ),
     "cap": dict(
         axes=(21, 25, 18, 17, 15, 15), q=2.4, p=14, rho=2.60,
         facets=dict(down=(0, -90, 9.5), a=(95, 5, 14.5), b=(272, 0, 14), c=(200, 35, 17), up=(60, 72, 13)),
     ),
+}
+
+
+def mirror(shape, **facets):
+    a, b, *rest = shape["axes"]
+    turned = {k: ((180 - az) % 360, el, h) for k, (az, el, h) in shape["facets"].items()}
+    return shape | dict(axes=(b, a, *rest), facets=turned | facets)
+
+
+# The right base and neck and the left slab and counterweight are mirror images of their partners.
+# _l is the left half of the bridge and _r the right half.
+SPEC = {
+    "base_l": SHAPES["base"], "neck_l": SHAPES["neck"], "slab_l": mirror(SHAPES["slab"]), "weight_l": mirror(SHAPES["weight"], rest=(180, -15, 28)),
+    "base_r": mirror(SHAPES["base"]), "neck_r": mirror(SHAPES["neck"]), "slab_r": SHAPES["slab"], "weight_r": SHAPES["weight"],
+    "span": SHAPES["span"], "cap": SHAPES["cap"],
 }
 NAMES = tuple(SPEC)
 
