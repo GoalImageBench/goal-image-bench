@@ -39,6 +39,8 @@ Equivalences: the assembly may stand anywhere on the table and face any way, bec
 
 ## Checks
 
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 35.977 s with no wrist safety event. The score after the five motions was 0, 0.05, 0.25, 0.75 and 1. Both goal layouts were also started in physics by themselves. They stood for 3 s with less than 0.01 mm of drift.
+
 `python tasks/chopstick_weave/test_score.py REFERENCE_DIR` edits copies of the last samples of a reference run.
 
 | Outcome | Score |
@@ -56,6 +58,10 @@ Equivalences: the assembly may stand anywhere on the table and face any way, bec
 - Contacts are sampled at 30 Hz. A brief touch between samples can be missed.
 - The weave has no partial mark for a correct crossing whose upper chopstick is not on its cup.
 - Lacquered chopsticks can be more slippery than the friction used here.
+
+## Review evidence
+
+`assets/rollout-final.png` is the last frame of the selected Opus-5.6 High x Claude Code run, which scored 1.0. It is for reviewers only. The scene, reference, scorer and model never read it.
 
 ## Provenance
 
