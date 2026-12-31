@@ -60,7 +60,7 @@ The initial scene scores 0 and every stone in it lies still on a flat, with its 
 
 ## Checks
 
-`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.310 s with identical records and no wrist safety event. The largest final joint errors were 1.0 mm and 1.2°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.310 s with identical records and no wrist safety event. The largest final joint errors were 1.0 mm and 1.0°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
 
 The cairn forgives small placement errors. In a test in physics the reference put every stone down off its place by a fixed distance, each in its own random direction.
 
