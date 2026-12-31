@@ -8,3 +8,6 @@ time_limit_s = 900
 [images]
 goals = ["picture"]
 
+
+[submission]
+evaluation = "261231-125027-picture_cubes-eval-claude-28abcaa95292"

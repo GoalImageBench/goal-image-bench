@@ -56,7 +56,7 @@ The wall may stand anywhere on the table and face any direction. The scorer fits
 | Any of the five other pictures, complete | at most 0.02 |
 | Picture laid flat, or wall still sliding | 0.00 |
 
-VERIFYLINE
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 121.510 s with identical records and no wrist safety event. The score was 0.04 with all nine cubes turned, 0.11 with the bottom row complete, 0.21 with two rows complete, 0.39 with eight cubes in place and 1 at the end. A cube that nobody has touched does not move after the first second.
 
 In a test in physics every cube was gripped and put down 2 mm off its place, each time in a random direction. All eight runs scored 1.0 without a wrist safety event.
 
@@ -65,6 +65,12 @@ In a test in physics every cube was gripped and put down 2 mm off its place, eac
 - A stacked pair is a correct fragment of the picture in any heading, so a wall of wrong faces can still earn one seam.
 - A wall that faces away from the camera scores in full if its picture is complete.
 - The printed tiles are cosmetic. The scorer reads cube poses and does not look at the rendered picture.
+
+## Review evidence
+
+`assets/rollout-final.png` is the last full-resolution frame of the selected Opus-5.6 High x Claude Code run. It scored 0.1622 at 864.9 s of the 900 s limit. The model had six cubes in place at 711 s and 0.236. It then sent both arms to the middle at once. They met, the wall was knocked apart, and one cube went back before the end. Four cubes still stand as the lower left corner of the picture.
+
+A smaller version of this task with six cubes came first. The same model solved it with 1.0 in 828 s.
 
 ## Provenance
 
