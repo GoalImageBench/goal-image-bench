@@ -1,0 +1,9 @@
+[task]
+id = "chopstick_weave"
+name = "Weave three chopsticks between three cups to hold a bowl"
+version = "0.1.0"
+station = "dual_yam"
+time_limit_s = 900
+
+[images]
+goals = ["woven", "served"]
