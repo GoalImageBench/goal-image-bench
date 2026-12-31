@@ -60,6 +60,10 @@ The wall may stand anywhere on the table and face any direction. The scorer fits
 - A wall that faces away from the camera scores in full if its picture is complete.
 - The printed tiles are cosmetic. The scorer reads cube poses and does not look at the rendered picture.
 
+## Review evidence
+
+`assets/rollout-final.png` is the last frame of the selected Opus-5.6 High x Claude Code run, which scored 1.0. It is for reviewers only. The scene, reference, scorer and model never read it.
+
 ## Provenance
 
 All six illustrations are original and drawn from simple shapes by `art.py`. The beech grain is generated from seeded noise. No external textures, meshes, photographs or model-generated images are included.
