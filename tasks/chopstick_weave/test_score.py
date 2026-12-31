@@ -52,12 +52,6 @@ def swap(a, b):
     return edit
 
 
-def move(name, d, every=0.0):
-    def edit(f, i):
-        f["poses"][name][:3] = (np.array(f["poses"][name][:3]) + np.array(d) + i * every).tolist()
-    return edit
-
-
 def turn(name, axis, deg):
     def edit(f, i):
         p = f["poses"][name]
@@ -72,18 +66,72 @@ def carried(f, i):
         p[3:] = (r * R.from_quat(p[3:])).as_quat().tolist()
 
 
+def both(*edits):
+    def edit(f, i):
+        for e in edits:
+            e(f, i)
+    return edit
+
+
+def reverse(i):
+    """The other chopstick lies on top at one crossing: exchange their heights there."""
+    a, b = f"stick{i}", f"stick{(i + 1) % 5}"
+
+    def edit(f, _):
+        f["poses"][a][2] -= 0.009
+        f["poses"][b][2] += 0.009
+    return edit
+
+
+def mirrored(f, i):
+    """The whole scene seen in a mirror that stands along y."""
+    for p in f["poses"].values():
+        p[0] = -p[0]
+        x, y, z, w = p[3:]
+        # Mirror the rotation, then turn the part half a turn about its own vertical so that its +x end
+        # stays the banded one.
+        p[3:] = (R.from_quat([x, -y, -z, w]) * R.from_euler("z", 180, degrees=True)).as_quat().tolist()
+
+
+def missing(name):
+    """The part lies on the table beside the assembly and touches nothing else."""
+    def edit(f, i):
+        f["poses"][name] = [0.4, 0.2, 0.004, 0, 0, 0, 1]
+        f["contacts"] = [c for c in f["contacts"] if name not in c["bodies"]]
+        f["contacts"].append(dict(bodies=[name, "world"], normal_N=1.0))
+    return edit
+
+
+def without(*names):
+    return both(*(missing(n) for n in names))
+
+
+LOAD = ("bowl", "pair0", "pair1", "sake")
 check("reference", lambda f, i: None, 1, 1)
 check("whole assembly moved 50 mm and turned 57 degrees", carried, 1, 1)
-check("red and green exchanged, so every crossing is reversed", swap("stick0", "stick1"), 0, 0.10)
-check("green and black exchanged, so every crossing is reversed", swap("stick1", "stick2"), 0, 0.10)
-check("one crossing carries no load", drop("stick0", "stick1"), 0, 0.45)
-check("one chopstick leans on the table", touch("stick0", "world"), 0, 0.45)
-check("one chopstick still held", touch("left_yam_tip_left", "stick0"), 0, 0.45)
-check("one chopstick reversed, plain end on its cup", turn("stick0", "z", 180), 0, 0.45)
-check("bowl still held", touch("left_yam_tip_left", "bowl"), 0.75, 0.75)
-check("bowl off centre by 30 mm", move("bowl", (0.03, 0, 0)), 0.75, 0.75)
-check("bowl upside down", turn("bowl", "x", 180), 0.75, 0.75)
-check("bowl resting partly on a cup", touch("bowl", "cup0"), 0.75, 0.75)
-check("bowl still sliding", move("bowl", (0, 0, 0), 0.0002), 0.75, 0.75)
+check("the two ivory chopsticks exchanged", swap("pair0", "pair1"), 1, 1)
+check("two cups of the ring exchanged", swap("cup0", "cup3"), 1, 1)
+check("mirror image of the whole assembly", mirrored, 0, 0.05)
+for i in range(5):
+    check(f"crossing {i} reversed", reverse(i), 0, 0.15)
+check("red and green exchanged", swap("stick0", "stick1"), 0, 0.15)
+check("green and turquoise exchanged", swap("stick1", "stick3"), 0, 0.15)
+check("one crossing carries no load", drop("stick0", "stick1"), 0, 0.15)
+check("one chopstick of the ring missing", missing("stick2"), 0, 0.15)
+check("one chopstick leans on the table", touch("stick0", "world"), 0, 0.15)
+check("one chopstick of the ring still held", touch("left_yam_tip_left", "stick0"), 0, 0.15)
+check("one chopstick reversed, plain end on its cup", turn("stick0", "z", 180), 0, 0.15)
+check("one cup still held", touch("left_yam_tip_left", "cup2"), 0, 0.15)
+check("ring only, nothing on it", without(*LOAD), 0.35, 0.35)
+check("ring and bowl", without(*LOAD[1:]), 0.60, 0.60)
+check("one ivory chopstick and the small cup missing", without("pair1", "sake"), 0.60, 0.70)
+check("small cup missing", missing("sake"), 0.80, 0.80)
+check("small cup still held", touch("right_yam_tip_left", "sake"), 0.80, 0.80)
+check("small cup standing in the bowl", touch("sake", "bowl"), 0.80, 0.80)
+check("ivory chopsticks crossed at 40 degrees", turn("pair0", "z", 40), 0.70, 0.75)
+check("bowl still held", touch("left_yam_tip_left", "bowl"), 0.35, 0.35)
+check("bowl upside down", turn("bowl", "x", 180), 0.35, 0.35)
+check("bowl resting partly on a cup", touch("bowl", "cup0"), 0.35, 0.35)
+check("everything still moving", lambda f, i: [p.__setitem__(0, p[0] + 2e-4 * i) for p in f["poses"].values()], 0, 0)
 check("start", lambda f, i: f.update(copy.deepcopy(rows[0])), 0, 0)
 sys.exit(bool(bad))

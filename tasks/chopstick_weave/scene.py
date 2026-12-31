@@ -1,4 +1,4 @@
-"""Three lacquered chopsticks, three upturned tea cups and a small bowl. Dimensions in millimetres."""
+"""Five lacquered and two ivory chopsticks, five upturned tea cups and a bowl. Dimensions in millimetres."""
 
 import layout as g
 import numpy as np
@@ -9,7 +9,13 @@ from scipy.spatial.transform import Rotation as R
 
 from gib.sdk import Camera, Scene
 
-LACQUER = [(0.56, 0.035, 0.025), (0.02, 0.20, 0.13), (0.025, 0.024, 0.03)]
+LACQUER = [  # red, green, black, turquoise, blue
+    (0.56, 0.035, 0.025),
+    (0.03, 0.27, 0.15),
+    (0.025, 0.024, 0.03),
+    (0.05, 0.46, 0.50),
+    (0.04, 0.16, 0.50),
+]
 GOLD = (0.83, 0.58, 0.22)
 
 
@@ -71,12 +77,13 @@ def rounded(points, r, n=5):
     return [*out, p[-1]]
 
 
-def placed(label, name, xyz, q=None):
+def placed(label, name):
     """Pose keywords for a body: the start pose, or the recorded rest pose in a goal."""
     if label in g.REST:
         v = np.array(g.REST[label][name])
         return dict(xyz=v[:3] / 1000, xyzw=v[3:])
-    return dict(xyz=np.array(xyz) / 1000, xyzw=(0, 0, 0, 1) if q is None else q.as_quat())
+    xyz, q = g.opening()[name] if label == "initial" else g.finished(label)[name]
+    return dict(xyz=np.array(xyz) / 1000, xyzw=q.as_quat())
 
 
 def cups(s, label):
@@ -85,45 +92,63 @@ def cups(s, label):
     side = [(0, 0), (bot, 0), (bot, 3), (top + 1.2, h - 9), (top, h - 7), (top, h), (0, h)]
     solid = trimesh.convex.convex_hull(lathe([(0, 0), (bot, 0), (bot, 3), (top, h), (0, h)], 40).vertices)
     look = lathe(rounded(side, 1.2))
-    for i in range(3):
+    for i in range(g.N):
         s.mesh(
             f"cup{i}", wrap(look, glaze(20 + i, (0.70, 0.76, 0.71), (0.30, 0.27, 0.20), 0.8), h / 1000),
-            **placed(label, f"cup{i}", (*g.cup(i), 0)), mass=0.21, friction=0.6, hulls=[solid], color=(1, 1, 1), roughness=0.22,
+            **placed(label, f"cup{i}"), mass=0.18, friction=0.6, hulls=[solid], color=(1, 1, 1), roughness=0.22,
         )
 
 
 def chopsticks(s, label):
-    for i in range(3):
+    for i in range(g.N):
         bar = bevel_bar(-g.L / 2, g.L / 2, g.W, 0.7)
         name = f"stick{i}"
         s.mesh(
-            name, flat(bar).apply_scale(0.001), **placed(label, name, *g.start_pose(i)), mass=0.011,
+            name, flat(bar).apply_scale(0.001), **placed(label, name), mass=0.011,
             friction=0.6, hulls=[bar.copy().apply_scale(0.001)], color=LACQUER[i], roughness=0.24,
         )
         rings = [bevel_bar(g.L / 2 - x - w, g.L / 2 - x, g.W + 0.3, 0.75) for x, w in ((4, 14), (21, 3), (27, 3))]
         s.visual(name, trimesh.util.concatenate([flat(m) for m in rings]).apply_scale(0.001), color=GOLD, roughness=0.3, metallic=0.9)
 
+    for k in range(2):
+        s.mesh(
+            f"pair{k}", flat(bar).apply_scale(0.001), **placed(label, f"pair{k}"), mass=0.011,
+            friction=0.6, hulls=[bar.copy().apply_scale(0.001)], color=(0.80, 0.70, 0.50), roughness=0.4,
+        )
+
 
 def bowl(s, label):
-    outer = [(0, 0), (30, 0), (30, 5), (37.5, 18), (40, 36), (37.4, 36), (34.6, 20), (26, 8), (0, 7)]
-    foot = lathe([(0, 0), (30, 0), (30, 5), (31.8, 8), (0, 8)], 40)
+    outer = [(0, 0), (36, 0), (36, 5), (38.8, 14), (40, 36), (37.4, 36), (36.0, 16), (32, 8), (0, 7)]
+    foot = lathe([(0, 0), (36, 0), (36, 5), (36.9, 8), (0, 8)], 40)
     hulls = [trimesh.convex.convex_hull(foot.vertices)]
     for k in range(14):
         a = np.linspace(k, k + 1, 3) * 2 * np.pi / 14
-        ring = ((30, 5), (26, 8), (37.5, 18), (34.6, 20), (40, 36), (37.4, 36))
+        ring = ((36, 5), (32, 8), (38.8, 14), (36.0, 16), (40, 36), (37.4, 36))
         hulls.append(trimesh.convex.convex_hull(np.array([(r * np.cos(t), r * np.sin(t), z) for t in a for r, z in ring]) / 1000))
     s.mesh(
         "bowl", wrap(lathe(rounded(outer, 1.1)), glaze(7, (0.83, 0.79, 0.69), (0.33, 0.20, 0.10), 0.9), 0.036),
-        **placed(label, "bowl", (*g.BOWL0, 0)), mass=0.085, friction=0.6, hulls=hulls, color=(1, 1, 1), roughness=0.25,
+        **placed(label, "bowl"), mass=0.12, friction=0.6, hulls=hulls, color=(1, 1, 1), roughness=0.25,
+    )
+
+
+def sake(s, label):
+    """A small straight cup. It stays closed below its rim in the collision model, since nothing goes into it."""
+    r, h = g.SAKE_R, g.SAKE_H
+    outer = [(0, 0), (r - 2, 0), (r - 2, 3), (r, 6), (r + 2, h), (r - 0.5, h), (r - 2.5, 8), (0, 6)]
+    solid = trimesh.convex.convex_hull(lathe([(0, 0), (r - 2, 0), (r - 2, 3), (r, 6), (r + 2, h), (0, h)], 40).vertices)
+    s.mesh(
+        "sake", wrap(lathe(rounded(outer, 1.0)), glaze(9, (0.10, 0.17, 0.30), (0.55, 0.60, 0.62), 0.7), h / 1000),
+        **placed(label, "sake"), mass=0.06, friction=0.6, hulls=[solid], color=(1, 1, 1), roughness=0.2,
     )
 
 
 def setup(label: str) -> Scene:
     c = g.CENTER / 1000
-    # The bowl hides one crossing, so the first goal shows the weave before the bowl goes on.
-    views = {"woven": Camera((c[0] - 0.04, c[1] - 0.40, 0.42), (c[0], c[1] - 0.012, 0.075), fx=1270, fy=1270)}
+    # The bowl hides crossings, so the first goal shows the weave before the bowl goes on.
+    views = {"woven": Camera((c[0] - 0.04, c[1] - 0.42, 0.50), (c[0], c[1] - 0.012, 0.075), fx=960, fy=960)}
     s = Scene(camera=views.get(label))
     cups(s, label)
     chopsticks(s, label)
     bowl(s, label)
+    sake(s, label)
     return s

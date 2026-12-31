@@ -1,6 +1,6 @@
 [task]
 id = "chopstick_weave"
-name = "Weave three chopsticks between three cups to hold a bowl"
+name = "Weave five chopsticks between five cups to carry a bowl and a cup"
 version = "0.1.0"
 station = "dual_yam"
 time_limit_s = 900
@@ -8,5 +8,3 @@ time_limit_s = 900
 [images]
 goals = ["woven", "served"]
 
-[submission]
-evaluation = "261231-053113-chopstick_weave-eval-claude-4e1b4c3ca5d8"
