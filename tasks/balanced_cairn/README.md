@@ -60,9 +60,7 @@ The initial scene scores 0. A slab held by a gripper earns nothing until it is r
 
 ## Checks
 
-These results come from a CPU rehearsal with the benchmark's compiler, controller, physics and scorer. The task has not yet been rendered in Isaac or passed through `gib verify`.
-
-Two separate runs of the reference both scored 1.0 over 47.1 s of simulated time, with identical records and no wrist safety event. The largest final joint error was 1.3 mm and 0.9°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.243 s with identical records and no wrist safety event. The largest final joint error was 1.3 mm and 0.9°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
 
 Wrong stacks, settled for 3 s in physics from an edited goal layout:
 
@@ -78,7 +76,7 @@ Wrong stacks, settled for 3 s in physics from an edited goal layout:
 
 A separate robot run released the slab before the counterweight was down. The slab fell and the run scored 0.15.
 
-`python test_score.py DIR` reads `frames.jsonl` and `goals.json` of a reference run and edits copies of the last samples. A cairn moved 80 mm and turned 57° keeps 1.0. A gripper left on the slab, a prop under it, contact with the table or a missing load from slab to neck give 0.15. A cap that is upside down, turned 180° or still sliding gives 0.80.
+`python tasks/balanced_cairn/test_score.py DIR` reads `frames.jsonl` and `goals.json` of a reference run and edits copies of the last samples. A cairn moved 80 mm and turned 57° keeps 1.0. A gripper left on the slab, a prop under it, contact with the table or a missing load from slab to neck give 0.15. A cap that is upside down, turned 180° or still sliding gives 0.80.
 
 ## Limitations
 
