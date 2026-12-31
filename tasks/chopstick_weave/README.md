@@ -44,9 +44,7 @@ Equivalences: the assembly may stand anywhere on the table and face any way, bec
 
 ## Checks
 
-TODO: `gib verify` has not been run on this version. Replace the rehearsal numbers below with the official ones.
-
-In a rehearsal with the same physics on CPU, the reference scored 1.0 over 92.8 s with no wrist safety event and no contact between the arms. The score after the ten motions was 0, 0, 0, 0.01, 0.04, 0.07, 0.10, 0.35, 0.80 and 1. Both goal layouts were also started in physics by themselves. They stood for 20 s with less than 0.02 mm of drift, and the final one scored 1.0.
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 94.143 s with identical records, no wrist safety event and no contact between the arms. The score after the ten motions was 0, 0, 0, 0.01, 0.04, 0.07, 0.10, 0.35, 0.80 and 1. Both goal layouts were also started in physics by themselves. They stood for 20 s with less than 0.02 mm of drift, and the final one scored 1.0.
 
 The reference was also run with the drop point of every part shifted in a random horizontal direction. It scored 1.0 in 8 of 8 runs with 2 mm and in 8 of 8 runs with 4 mm.
 
