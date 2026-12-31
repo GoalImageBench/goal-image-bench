@@ -73,7 +73,9 @@ The reference was also run with the drop point of every part shifted in a random
 
 ## Review evidence
 
-TODO: add `assets/rollout-final.png` from the selected Opus-5.6 High x Claude Code run and its score.
+`assets/rollout-final.png` is the last full-resolution frame of the selected Opus-5.6 High x Claude Code run. It scored 1.0 at 630.8 s of the 900 s limit. The ring closed at 445 s and the small cup was released at 622 s.
+
+An earlier run of the same model on the same task ended with 0.35 at 880.9 s. Its offline scripts went over the budget of the evaluator, so that run is not valid. A smaller version with three chopsticks and a bowl came first. The same model solved it with 1.0 in 416 s.
 
 ## Provenance
 
