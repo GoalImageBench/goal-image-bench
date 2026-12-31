@@ -15,7 +15,7 @@ Both goals show the same state. Neither picture shows the order of work or that 
 | Stone | Size (mm) | Mass (g) | Stands on | Start |
 |---|---|---:|---|---|
 | base, grey | 115 × 76 × 38 | 651 | table | in place |
-| neck, brown | 52 × 42 × 50 | 203 | base | on its side, 79° from its final attitude |
+| neck, brown | 53 × 42 × 50 | 203 | base | on its side, 78° from its final attitude |
 | slab, blue-green | 141 × 53 × 16 | 258 | neck | flat |
 | weight, dark basalt | 64 × 52 × 46 | 329 | short end of the slab | on its side, 76° from its final attitude |
 | far, cream | 50 × 36 × 26 | 79 | long end of the slab | flat |
@@ -56,7 +56,7 @@ A joint earns points when all of these hold over the last 15 samples, half a sec
 
 Equivalences: the cairn may stand anywhere on the table and face any way. The order of work and the choice of hand are free. No stone has a symmetry, so none may be turned over, turned round or exchanged. A joint is judged against its own neighbour, so one misplaced stone does not cancel correct joints elsewhere.
 
-The initial scene scores 0. A slab held by a gripper earns nothing until it is released.
+The initial scene scores 0 and every stone in it lies still on a flat, with its centre of mass at least 11 mm inside the edge. A slab held by a gripper earns nothing until it is released.
 
 ## Checks
 
