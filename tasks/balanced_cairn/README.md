@@ -60,7 +60,7 @@ The initial scene scores 0 and every stone in it lies still on a flat, with its 
 
 ## Checks
 
-`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.243 s with identical records and no wrist safety event. The largest final joint error was 1.3 mm and 0.9°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 47.243 s with identical records and no wrist safety event. The largest final joint errors were 1.3 mm and 1.0°. After the five motions the score was 0.15, 0.15, 0.15, 0.80 and 1.00. The goal layout settled by less than 1 mm per joint and stood still.
 
 Wrong stacks, settled for 3 s in physics from an edited goal layout:
 
@@ -84,6 +84,10 @@ A separate robot run released the slab before the counterweight was down. The sl
 - A wrongly turned counterweight also costs the cap its points, because the cap is judged against the stone below it.
 - Contacts are sampled at 30 Hz. A brief touch between samples can be missed.
 - Every stone is a single convex body, so the pits and hollows of real stones are absent.
+
+## Review evidence
+
+`assets/rollout-final.png` is the last frame of the selected Opus-5.6 High x Claude Code run, which scored 0.10406. It is for reviewers only. The scene, reference, scorer and model never read it.
 
 ## Provenance
 
