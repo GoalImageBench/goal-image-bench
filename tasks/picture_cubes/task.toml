@@ -1,0 +1,9 @@
+[task]
+id = "picture_cubes"
+name = "Turn and stack six picture cubes into one picture"
+version = "0.1.0"
+station = "dual_yam"
+time_limit_s = 900
+
+[images]
+goals = ["picture"]
