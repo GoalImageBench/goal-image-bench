@@ -1,4 +1,4 @@
-"""Grade six picture cubes by what the finished wall shows. The wall may stand anywhere on the table."""
+"""Grade nine picture cubes by what the finished wall shows. The wall may stand anywhere on the table."""
 
 from collections import Counter, deque
 
@@ -8,9 +8,9 @@ from scipy.spatial.transform import Rotation
 WINDOW = 15  # samples, half a second
 SHARE = 0.7  # a bearing must be present in this share of the window
 FORCE = 0.01  # N
-CUBES = [f"cube{k}" for k in range(6)]
-SEAMS = [(0, 1), (1, 2), (3, 4), (4, 5), (0, 3), (1, 4), (2, 5)]  # neighbours in the picture
-WEIGHTS = dict(turned=6, seams=63, picture=31)
+CUBES = [f"cube{k}" for k in range(9)]
+SEAMS = [(k, k + 1) for k in range(9) if k % 3 < 2] + [(k, k + 3) for k in range(6)]  # neighbours in the picture
+WEIGHTS = dict(turned=4, seams=42, picture=54)
 NEAR, FAR = 5.0, 15.0  # mm, full and zero credit
 STRAIGHT, SKEW = 6.0, 20.0  # degrees, full and zero credit
 
@@ -42,7 +42,7 @@ def seams(fit):
 
 def register(xyz, turn, goal, usable):
     """Best single position and heading shared by all cubes, seeded by each cube in turn."""
-    best = np.zeros(6)
+    best = np.zeros(9)
     plan = np.array([t[:2] for t in goal])
     for k in np.flatnonzero(usable):
         fit = fits(xyz, turn, goal, heading(turn[k]), xyz[k, :2], plan[k]) * usable
@@ -88,16 +88,19 @@ def score(record, goals):
     xyz = np.array([end[k][:3] for k in CUBES])
     turn = [Rotation.from_quat(end[k][3:]) for k in CUBES]
     grounded = [bears(k, "world") for k in CUBES]
-    carried = [
-        not grounded[i] and any(grounded[j] and bears(k, CUBES[j]) for j in range(6) if j != i)
-        for i, k in enumerate(CUBES)
-    ]
-    supported = np.array([carried[k] if k < 3 else grounded[k] for k in range(6)])
+    # Tier 1 rests on the table, tier 2 on tier 1, tier 3 on tier 2.
+    tier = np.array([1 if g else 0 for g in grounded])
+    for level in (2, 3):
+        below = [CUBES[j] for j in np.flatnonzero(tier == level - 1)]
+        for i in np.flatnonzero(tier == 0):
+            if any(bears(CUBES[i], j) and end[CUBES[i]][2] > end[j][2] + 0.03 for j in below):
+                tier[i] = level
+    supported = tier == [3, 3, 3, 2, 2, 2, 1, 1, 1]
     free = np.array([k not in busy for k in CUBES])
     lean = [np.degrees(np.arccos(np.clip(q.apply([0, 0, 1])[2], -1, 1))) for q in turn]
     upright = np.array([ramp(a, STRAIGHT, SKEW) for a in lean])
     fit = register(xyz, turn, goal, free & supported)
-    marks["turned"] = float(np.mean(upright * free * np.logical_or(grounded, carried)))
+    marks["turned"] = float(np.mean(upright * free * (tier > 0)))
     marks["seams"] = float(np.mean(seams(fit)))
     marks["picture"] = float(fit.min()) if free.all() else 0.0
     total = sum(WEIGHTS[k] * v for k, v in marks.items())

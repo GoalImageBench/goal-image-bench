@@ -1,6 +1,7 @@
 """Six flat illustrations for a wooden picture-block puzzle, drawn from primitives in one shared palette.
 
-Every picture is three tiles wide and two tiles high. Coordinates are in tiles, x right and y down.
+Every picture is three tiles wide and three tiles high. Coordinates are in tiles, x right from 0 to 3 and y down
+from -1 to 2.
 """
 
 from functools import lru_cache
@@ -16,11 +17,11 @@ PX, SS = 256, 3  # pixels per tile, supersampling
 
 class Sheet:
     def __init__(self, ground):
-        self.im = Image.new("RGB", (3 * PX * SS, 2 * PX * SS), ground)
+        self.im = Image.new("RGB", (3 * PX * SS, 3 * PX * SS), ground)
         self.d = ImageDraw.Draw(self.im)
 
     def xy(self, pts):
-        return [(x * PX * SS, y * PX * SS) for x, y in pts]
+        return [(x * PX * SS, (y + 1) * PX * SS) for x, y in pts]
 
     def poly(self, pts, c):
         self.d.polygon(self.xy(pts), fill=c)
@@ -43,7 +44,7 @@ class Sheet:
         self.d.pieslice(self.xy([(x - r, y - r), (x + r, y + r)]), a, b, fill=c)
 
     def done(self):
-        return np.asarray(self.im.resize((3 * PX, 2 * PX), Image.Resampling.LANCZOS))
+        return np.asarray(self.im.resize((3 * PX, 3 * PX), Image.Resampling.LANCZOS))
 
 
 def wave(x0, x1, y, amp, period, n=160, phase=0.0):
@@ -53,6 +54,18 @@ def wave(x0, x1, y, amp, period, n=160, phase=0.0):
 
 def train():
     s = Sheet(CREAM)
+    s.disc(0.52, -0.58, 0.27, CORAL)  # balloon
+    s.pie(0.52, -0.58, 0.27, 60, 120, MUSTARD)
+    s.pie(0.52, -0.58, 0.27, 240, 300, MUSTARD)
+    s.line([(0.36, -0.36), (0.45, -0.17)], 0.03, NAVY)
+    s.line([(0.68, -0.36), (0.59, -0.17)], 0.03, NAVY)
+    s.box(0.43, -0.19, 0.61, -0.06, BROWN, 0.02)
+    for x, y, r in ((1.22, -0.10, 0.12), (1.42, -0.34, 0.17), (1.70, -0.62, 0.20)):
+        s.disc(x, y, r, TEAL)
+    s.box(2.22, -0.56, 2.80, -0.38, NAVY, 0.08)  # aeroplane
+    s.poly([(2.22, -0.46), (2.12, -0.76), (2.26, -0.76), (2.40, -0.50)], CORAL)
+    s.poly([(2.46, -0.44), (2.66, -0.44), (2.50, -0.18), (2.40, -0.18)], MUSTARD)
+    s.box(2.82, -0.66, 2.87, -0.28, BROWN)
     s.disc(2.62, 0.36, 0.23, MUSTARD)
     s.poly([(0, 1.0), (0.55, 0.62), (1.2, 1.0), (1.9, 0.7), (3, 1.1), (3, 2), (0, 2)], TEAL)
     s.box(0, 1.74, 3, 2, BROWN)
@@ -82,6 +95,17 @@ def train():
 
 def fish():
     s = Sheet(TEAL)
+    s.pie(0.50, -0.42, 0.32, 180, 360, CREAM)  # jellyfish
+    for x in (0.26, 0.42, 0.58, 0.74):
+        s.line([(x + 0.04 * np.sin(8 * t), -0.40 + 0.34 * t) for t in np.linspace(0, 1, 20)], 0.05, CREAM)
+    s.ring(1.50, -0.78, 0.10, 0.045, NAVY)  # anchor
+    s.box(1.46, -0.68, 1.54, -0.12, NAVY)
+    s.box(1.30, -0.62, 1.70, -0.55, NAVY)
+    a = np.linspace(0.15, np.pi - 0.15, 30)
+    s.line(list(zip(1.50 + 0.32 * np.cos(a), -0.40 + 0.28 * np.sin(a))), 0.08, NAVY)
+    s.disc(2.44, -0.52, 0.28, MUSTARD, 0.17)
+    s.poly([(2.66, -0.52), (2.90, -0.74), (2.90, -0.30)], MUSTARD)
+    s.disc(2.30, -0.56, 0.04, NAVY)
     for y in (0.16, 1.88):
         s.line(wave(-0.1, 3.1, y, 0.05, 0.5), 0.05, CREAM)
     s.poly([(0.72, 1.0), (0.14, 0.46), (0.30, 1.0), (0.14, 1.56)], CORAL)
@@ -104,6 +128,20 @@ def fish():
 
 def snail():
     s = Sheet(MUSTARD)
+    for x, y, r in ((0.30, -0.52, 0.17), (0.52, -0.64, 0.22), (0.74, -0.50, 0.16)):
+        s.disc(x, y, r, CREAM)
+    s.box(0.18, -0.54, 0.86, -0.36, CREAM, 0.08)
+    for x in (0.32, 0.54, 0.76):
+        s.line([(x, -0.24), (x - 0.06, -0.10)], 0.045, TEAL)
+    for side in (-1, 1):  # butterfly
+        s.disc(1.50 + side * 0.19, -0.62, 0.17, CORAL)
+        s.disc(1.50 + side * 0.15, -0.36, 0.12, NAVY)
+        s.line([(1.50, -0.72), (1.50 + side * 0.09, -0.90)], 0.025, BROWN)
+    s.line([(1.50, -0.74), (1.50, -0.24)], 0.07, BROWN)
+    s.line([(3.0, -0.92), (2.50, -0.66), (2.16, -0.26)], 0.05, BROWN)
+    for x, y in ((2.72, -0.58), (2.44, -0.36), (2.36, -0.74)):
+        s.disc(x, y, 0.15, TEAL, 0.10)
+    s.disc(2.18, -0.20, 0.09, CORAL)
     s.box(0, 1.62, 3, 2, TEAL)
     for x in np.arange(0.1, 3, 0.24):
         s.poly([(x, 1.64), (x + 0.05, 1.46), (x + 0.10, 1.64)], TEAL)
@@ -126,6 +164,16 @@ def snail():
 
 def boat():
     s = Sheet(CREAM)
+    s.disc(0.50, -0.55, 0.20, MUSTARD)
+    for a in np.arange(0, 6.2, np.pi / 4):
+        c, d = np.cos(a), np.sin(a)
+        s.line([(0.50 + 0.27 * c, -0.55 + 0.27 * d), (0.50 + 0.37 * c, -0.55 + 0.37 * d)], 0.05, MUSTARD)
+    s.poly([(1.52, -0.90), (1.80, -0.56), (1.52, -0.22), (1.24, -0.56)], TEAL)  # kite
+    s.poly([(1.52, -0.90), (1.80, -0.56), (1.52, -0.56)], CORAL)
+    s.line([(1.52, -0.22), (1.44, -0.12), (1.56, -0.02)], 0.03, NAVY)
+    for x, y, r in ((2.28, -0.42, 0.15), (2.50, -0.56, 0.21), (2.72, -0.42, 0.14)):
+        s.disc(x, y, r, TEAL)
+    s.box(2.16, -0.44, 2.84, -0.27, TEAL, 0.08)
     s.pie(2.42, 1.22, 0.42, 180, 360, CORAL)
     s.poly([*wave(0, 3, 1.24, 0.05, 0.6), (3, 2), (0, 2)], TEAL)
     s.line(wave(-0.1, 3.1, 1.62, 0.05, 0.6, phase=1.5), 0.05, CREAM)
@@ -143,6 +191,19 @@ def boat():
 
 def teapot():
     s = Sheet(MUSTARD)
+    s.line([(1.50, -1.0), (1.50, -0.66)], 0.04, BROWN)  # lamp
+    s.pie(1.50, -0.34, 0.34, 180, 360, CORAL)
+    s.disc(1.50, -0.32, 0.09, CREAM)
+    s.box(0.10, -0.24, 0.94, -0.15, BROWN)  # shelves
+    s.box(2.08, -0.24, 2.92, -0.15, BROWN)
+    s.box(0.22, -0.58, 0.52, -0.24, TEAL, 0.05)
+    s.ring(0.56, -0.42, 0.11, 0.04, TEAL)
+    s.box(0.70, -0.74, 0.86, -0.24, NAVY, 0.03)
+    s.poly([(2.18, -0.52), (2.50, -0.52), (2.44, -0.24), (2.24, -0.24)], CORAL)
+    s.line([(2.34, -0.52), (2.34, -0.80)], 0.035, TEAL)
+    s.disc(2.26, -0.74, 0.09, TEAL, 0.05)
+    s.disc(2.43, -0.82, 0.09, TEAL, 0.05)
+    s.disc(2.72, -0.38, 0.14, CREAM)
     for x in np.arange(0.25, 3, 0.5):
         for y in (0.22, 0.72, 1.22):
             s.disc(x, y, 0.05, CREAM)
@@ -166,6 +227,16 @@ def teapot():
 
 def whale():
     s = Sheet(TEAL)
+    s.disc(0.52, -0.52, 0.30, CREAM)  # moon
+    s.disc(0.64, -0.60, 0.25, TEAL)
+    for side in (-1, 1):  # spout
+        a = np.linspace(0, np.pi, 24)
+        s.line(list(zip(1.50 + side * (0.20 - 0.20 * np.cos(a)), -0.34 - 0.30 * np.sin(a))), 0.07, CREAM)
+    s.line([(1.50, 0.02), (1.50, -0.36)], 0.08, CREAM)
+    for x, y, r in ((2.34, -0.66, 0.16), (2.70, -0.34, 0.11)):
+        a = np.arange(10) * np.pi / 5 - np.pi / 2
+        k = np.where(np.arange(10) % 2, 0.42, 1.0) * r
+        s.poly(list(zip(x + k * np.cos(a), y + k * np.sin(a))), MUSTARD)
     s.poly([*wave(0, 3, 1.50, 0.06, 0.75), (3, 2), (0, 2)], NAVY)
     s.line(wave(-0.1, 3.1, 1.80, 0.05, 0.75, phase=2.0), 0.05, TEAL)
     s.disc(0.42, 0.38, 0.22, MUSTARD)

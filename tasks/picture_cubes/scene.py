@@ -1,4 +1,4 @@
-"""Six beech cubes with printed faces, loose on the worktop or built into one picture."""
+"""Nine beech cubes with printed faces, loose on the worktop or built into one picture."""
 
 from itertools import product
 
@@ -17,9 +17,9 @@ def printing():
     """Which tile of which picture sits on every face, and how it is turned."""
     rng = np.random.default_rng(2027)
     others = [i for i in range(6) if i != art.TARGET]
-    places = {i: rng.permutation(6) for i in others}
+    places = {i: rng.permutation(9) for i in others}
     cubes = []
-    for k in range(6):
+    for k in range(9):
         faces = {"-y": (art.TARGET, k, 0)}
         for name, i in zip(("+y", "+x", "-x", "+z", "-z"), rng.permutation(others), strict=True):
             faces[name] = (int(i), int(places[i][k]), int(rng.integers(4)))
