@@ -52,7 +52,7 @@ Equivalences: the assembly may stand anywhere on the table and face any way, bec
 
 ## Checks
 
-TODO (verification)
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 166.377 s and 19 motions with identical records, no wrist safety event and no contact between the arms.
 
 In CPU rehearsals of the same physics the reference scored 1.0. Its last motion ended after 164.8 s, without a wrist safety event or a contact between the arms. The score after the 19 motions was 0, 0, 0, 0.01, 0.02, 0.04, 0.13, 0.13, 0.13, 0.14, 0.15, 0.30, 0.30, 0.30, 0.31, 0.32, 0.60, 0.85 and 1. Both goal layouts were also started in physics by themselves. They stood for 40 s with at most 0.15 mm of drift, and the final one scored 1.0. The start layout did not move in 40 s after it had settled by 0.26 mm.
 
