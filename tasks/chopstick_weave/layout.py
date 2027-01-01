@@ -1,29 +1,29 @@
-"""Shared dimensions, millimetres. Sticks 0-3 make the lower storey, 4-7 the upper one. Each runs from its banded end
-towards the middle. It rests on its seat outside, and inside on the next stick: 0 on 1 on 2 on 3 on 0, and 7 on 6 on 5
-on 4 on 7."""
+"""Shared dimensions, millimetres. Sticks 0-3 make the lowest storey, 4-7 the middle one and 8-11 the top one. Each runs
+from its banded end towards the middle. It rests on its seat outside, and inside on the next stick of its storey: 0 on 1
+on 2 on 3 on 0, then 7 on 6 on 5 on 4 on 7, then again 8 on 9 on 10 on 11 on 8."""
 
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-N = 4  # cups, and chopsticks in each storey
-CENTER = np.array([40.0, -55.0])
-W, L = 8.0, 225.0  # square section and length of a chopstick
+N, STOREYS = 4, 3  # cups, which is also the number of chopsticks in a storey, and storeys
+CENTER = np.array([45.0, -65.0])
+W, L = 8.0, 230.0  # square section and length of a chopstick
 CUP_H, CUP_TOP, CUP_BOT = 60.0, 23.0, 33.0
-# For the lower and the upper storey, along a stick from the foot of the perpendicular:
-RIN = 80.0, 20.0  # distance of the axes from the centre. Each stick crosses its neighbours as far from its foot
-TIP = -98.0, -50.0  # inner end
-SEAT = TIP[0] + L, RIN[0]  # the banded end on a cup, or the crossing with the lower stick
-T_CUP = 119.0  # cup centre
-FIRST = 165.0  # heading of stick 0, degrees
+# For each storey, along a stick from the foot of the perpendicular:
+RIN = 100.0, 75.0, 22.0  # distance of the axes from the centre. Each stick crosses its neighbours as far from its foot
+TIP = -117.0, -90.0, -52.0  # inner end
+SEAT = TIP[0] + L, RIN[0], RIN[1]  # the banded end on a cup, or the crossing with the stick below
+T_CUP = 107.0  # cup centre
+FIRST = 158.0  # heading of stick 0, degrees
 
 
 def frame(i):
-    """Direction outwards along stick i, and the side on which it passes the centre. Stick N + i lies across the
-    middle of stick i, and the two storeys are mirror images."""
+    """Direction outwards along stick i, and the side on which it passes the centre. Stick N + i lies across stick i,
+    and every storey is the mirror image of the one below."""
     a = np.deg2rad(FIRST + 360.0 / N * (i % N))
     d = np.array([np.cos(a), np.sin(a)])
     n = np.array([-d[1], d[0]])
-    return (d, n) if i < N else (n, d)
+    return (n, d) if i // N % 2 else (d, n)
 
 
 def axis_point(i, t):
@@ -41,7 +41,7 @@ def slope(i):
 
 def height(i, t):
     """Axis height of a woven stick. It climbs inwards from its seat."""
-    seat = CUP_H + W / 2 if i < N else height(0, RIN[1]) + W
+    seat = height(i - N, RIN[i // N]) + W if i >= N else CUP_H + W / 2
     return seat + slope(i) * (SEAT[i // N] - t)
 
 
@@ -52,26 +52,31 @@ def stick_pose(i):
     return [*axis_point(i, tm), height(i, tm)], R.from_euler("z", yaw) * R.from_euler("y", np.arctan(slope(i)))
 
 
+TOP = N * (STOREYS - 1)  # first stick of the top storey
 FOOT, RIM = 36.0, 36.0  # radius of the bowl's foot and height of its rim
-BOWL_Z = height(N, -np.sqrt(FOOT**2 - (RIN[1] - W / 2) ** 2)) + W / 2  # underside of the bowl on the upper ring
-PAIR_YAW, PAIR_GAP = 20.0, 24.0  # the two ivory chopsticks across the bowl
+BOWL_Z = height(TOP, -np.sqrt(FOOT**2 - (RIN[-1] - W / 2) ** 2)) + W / 2  # underside of the bowl on the top ring
+PAIR_YAW, PAIR_GAP = 20.0, 26.0  # the two ivory chopsticks across the bowl
 SAKE_R, SAKE_H = 23.0, 40.0
-SAKE0 = (196.0, 92.0)
+SAKE0 = (214.0, 92.0)
 
 # Start poses: centre and yaw. The +x end of a stick is the banded one.
 START = [
-    ((60, -280), 175.0),
-    ((300, -62), 264.0),
-    ((192, 166), -8.0),
-    ((-256, -60), 82.0),
-    ((350, -48), 97.0),
-    ((250, -48), 276.0),
-    ((398, -54), 86.0),
-    ((-206, -52), 265.0),
+    ((75, -274), 183.0),
+    ((80, -316), 1.0),
+    ((190, 162), -7.0),
+    ((-165, 145), 4.0),
+    ((-180, -62), 265.0),
+    ((-228, -54), 88.0),
+    ((250, -52), 86.0),
+    ((-165, 104), 187.0),
+    ((-274, -60), 272.0),
+    ((346, -52), 94.0),
+    ((298, -58), 272.0),
+    ((394, -56), 88.0),
 ]
 CUPS0 = [(-20.0, -70.0), (65.0, -105.0), (110.0, 5.0), (-75.0, 25.0)]
-PAIR0 = [((-306.0, -48.0), 95.0), ((-352.0, -56.0), 86.0)]
-BOWL0 = (-222.0, 120.0)
+PAIR0 = [((-320.0, -50.0), 95.0), ((-364.0, -58.0), 88.0)]
+BOWL0 = (-112.0, -288.0)
 
 
 def start_pose(i):
@@ -92,7 +97,7 @@ def pair_start(k):
 
 def opening():
     poses = {f"pair{k}": pair_start(k) for k in range(2)}
-    poses |= {f"stick{i}": start_pose(i) for i in range(2 * N)}
+    poses |= {f"stick{i}": start_pose(i) for i in range(N * STOREYS)}
     poses |= {f"cup{i}": ([*CUPS0[i], 0.0], R.identity()) for i in range(N)}
     return poses | {"bowl": ([*BOWL0, 0.0], R.identity()), "sake": ([*SAKE0, 0.0], R.identity())}
 
@@ -100,39 +105,47 @@ def opening():
 # Poses at rest under gravity, recorded from the reference run: x, y, z in mm, then a quaternion xyzw.
 REST = {
     "woven": {
-        "bowl": [-222.0, 120.0, -0.26, -8.4e-05, -1.3e-05, -0.0, 1.0],
-        "cup0": [-96.14, -101.36, -0.27, 0.000106, -5.2e-05, 0.002875, 0.999996],
-        "cup1": [86.8, -190.79, -0.27, 0.00016, -1.4e-05, 0.000872, 1.0],
-        "cup2": [175.5, -8.31, -0.27, 0.000214, 8.1e-05, -0.006197, 0.999981],
-        "cup3": [-6.77, 80.92, -0.27, 0.000108, -6e-06, -0.001289, 0.999999],
-        "pair0": [-306.0, -48.0, 3.74, 0.0, 0.0, 0.737277, 0.67559],
-        "pair1": [-352.0, -56.0, 3.74, 0.0, 0.0, 0.681998, 0.731354],
-        "sake": [196.0, 92.0, -0.26, -0.000155, -5.1e-05, -1e-06, 1.0],
-        "stick0": [5.6, -129.11, 68.79, -0.026399, -0.015875, 0.990779, 0.131937],
-        "stick1": [113.32, -88.87, 68.78, -0.016508, -0.0183, 0.791431, -0.610761],
-        "stick2": [72.5, 19.91, 68.91, 0.005907, 0.024286, -0.127675, 0.991501],
-        "stick3": [-34.4, -20.58, 68.86, -0.020781, 0.015072, 0.607929, 0.793576],
-        "stick4": [3.36, -111.68, 80.13, -0.09777, -0.038156, 0.762427, -0.638507],
-        "stick5": [93.76, -91.74, 80.26, -0.04751, -0.089514, 0.09923, -0.989891],
-        "stick6": [74.03, 0.21, 80.57, -0.035849, 0.093011, 0.603892, 0.790808],
-        "stick7": [-15.93, -19.31, 80.66, -0.101188, 0.027621, 0.985522, 0.133212],
+        "bowl": [-112.0, -288.0, -0.26, -8.4e-05, -1.3e-05, -0.0, 1.0],
+        "cup0": [-92.42, -117.97, -0.27, 6.2e-05, 2.7e-05, 0.000231, 1.0],
+        "cup1": [98.59, -202.13, -0.27, 0.000194, -3.4e-05, 0.000732, 1.0],
+        "cup2": [181.49, -12.37, -0.27, 0.000258, 5.7e-05, -0.005925, 0.999982],
+        "cup3": [-7.93, 71.75, -0.27, 0.00024, -9e-05, -0.002025, 0.999998],
+        "pair0": [-320.0, -50.0, 3.74, 0.0, 0.0, 0.737277, 0.67559],
+        "pair1": [-364.0, -58.0, 3.74, 0.0, 0.0, 0.694658, 0.71934],
+        "sake": [214.0, 92.0, -0.26, -0.000155, -5.1e-05, -1e-06, 1.0],
+        "stick0": [9.36, -158.27, 67.81, -0.017992, 0.010355, 0.981307, 0.191325],
+        "stick1": [138.36, -100.15, 67.85, 0.012386, 0.017041, -0.824836, 0.564979],
+        "stick10": [111.56, -67.34, 87.03, 0.014618, -0.092305, 0.211039, -0.973],
+        "stick11": [47.45, 3.38, 86.83, -0.076781, 0.059511, 0.530455, 0.842129],
+        "stick2": [79.45, 27.64, 67.88, -0.008482, 0.02183, -0.183044, 0.982826],
+        "stick3": [-48.39, -28.75, 67.75, -0.01942, 0.010198, 0.560427, 0.827913],
+        "stick4": [-33.89, -59.81, 76.49, -0.033193, 0.002476, 0.828855, -0.558472],
+        "stick5": [40.07, -143.92, 76.49, 0.02202, 0.022514, -0.185052, 0.982224],
+        "stick6": [124.01, -70.22, 76.47, 0.001503, 0.033056, 0.562738, 0.825972],
+        "stick7": [49.82, 14.14, 76.46, -0.022212, 0.024736, 0.980185, 0.195273],
+        "stick8": [-20.48, -62.17, 87.45, -0.099228, -0.012917, 0.977226, 0.187126],
+        "stick9": [41.57, -131.47, 87.1, -0.057787, -0.075351, 0.825031, -0.557052],
     },
     "served": {
-        "bowl": [38.35, -55.65, 100.46, 0.001381, -0.012242, -0.003343, 0.999919],
-        "cup0": [-96.15, -101.36, -0.28, 0.000173, -4.1e-05, 0.003001, 0.999995],
-        "cup1": [86.8, -190.79, -0.28, 0.00023, -3.2e-05, 0.000929, 1.0],
-        "cup2": [175.5, -8.31, -0.28, 0.000135, -0.000121, -0.006293, 0.99998],
-        "cup3": [-6.77, 80.91, -0.28, 0.000113, 8.4e-05, -0.001169, 0.999999],
-        "pair0": [46.88, -67.03, 140.38, 0.001558, -0.012148, 0.175228, 0.984452],
-        "pair1": [38.4, -44.66, 140.2, 0.000699, -0.011788, 0.174876, 0.98452],
-        "sake": [37.65, -54.97, 143.82, 4.8e-05, -0.012765, 0.003548, 0.999912],
-        "stick0": [5.71, -129.07, 68.56, -0.025724, -0.012393, 0.99086, 0.131836],
-        "stick1": [113.35, -88.81, 68.56, -0.013644, -0.021481, 0.79131, -0.610885],
-        "stick2": [72.53, 20.0, 68.63, -0.004461, 0.025017, -0.127304, 0.991538],
-        "stick3": [-34.31, -20.55, 68.6, -0.019152, 0.015727, 0.608112, 0.793464],
-        "stick4": [3.68, -111.76, 79.47, -0.085302, -0.043271, 0.76456, -0.637416],
-        "stick5": [94.63, -91.63, 79.5, -0.025336, -0.087357, 0.097532, -0.991067],
-        "stick6": [74.98, 0.93, 79.65, -0.021662, 0.09667, 0.604751, 0.790229],
-        "stick7": [-14.8, -19.09, 80.12, -0.083556, 0.083681, 0.984147, 0.132179],
+        "bowl": [41.34, -65.23, 105.89, -0.013072, -0.000345, -0.003326, 0.999909],
+        "cup0": [-92.42, -117.97, -0.28, -2e-05, -2.9e-05, 0.000228, 1.0],
+        "cup1": [98.59, -202.13, -0.29, 0.000283, -4.2e-05, 0.000624, 1.0],
+        "cup2": [181.49, -12.36, -0.28, 0.000232, 0.000104, -0.005884, 0.999983],
+        "cup3": [-7.94, 71.75, -0.29, 0.00019, -7.9e-05, -0.001965, 0.999998],
+        "pair0": [51.96, -77.74, 145.98, -0.01159, 0.002271, 0.174984, 0.9845],
+        "pair1": [42.72, -53.98, 145.29, -0.015035, 0.001627, 0.170178, 0.985297],
+        "sake": [42.66, -65.38, 149.27, -0.014977, -0.00072, 0.004779, 0.999876],
+        "stick0": [9.34, -158.31, 67.62, -0.019609, 0.000674, 0.981327, 0.191343],
+        "stick1": [138.42, -100.17, 67.67, 0.010326, 0.019498, -0.824807, 0.564983],
+        "stick10": [112.23, -67.6, 86.26, 0.008452, -0.086254, 0.212866, -0.97323],
+        "stick11": [47.84, 3.58, 86.09, -0.065437, 0.061355, 0.531961, 0.842004],
+        "stick2": [79.47, 27.59, 67.73, -0.00656, 0.021292, -0.183219, 0.98282],
+        "stick3": [-48.35, -28.74, 67.61, -0.0192, 0.010309, 0.560246, 0.828039],
+        "stick4": [-33.89, -59.87, 76.12, -0.033746, 0.003554, 0.829059, -0.558131],
+        "stick5": [40.09, -144.07, 76.11, 0.032883, 0.019816, -0.185179, 0.981955],
+        "stick6": [124.11, -70.34, 76.17, 0.007641, 0.036793, 0.562586, 0.825884],
+        "stick7": [49.94, 14.14, 76.15, -0.020944, 0.029407, 0.979992, 0.195737],
+        "stick8": [-20.04, -62.72, 86.93, -0.086283, 0.027881, 0.978387, 0.18584],
+        "stick9": [41.82, -131.66, 86.28, -0.053049, -0.074065, 0.826432, -0.555617],
     },
 }

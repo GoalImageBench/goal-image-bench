@@ -4,27 +4,34 @@ import layout as g
 import numpy as np
 from arms import HOME, Duo, R, down, solve
 
-GRIP, FREE = 3.0, 36.0
+GRIP, FREE, PART = 3.0, 36.0, 18.0
 DEEP = 12.0  # TCP above the axis of the chopstick, mm, and a little more for a tilted tool
-STOREYS = (3, 2, 1, 0), (7, 4, 5, 6)  # held up by the left hand, laid on it one after the other, pushed in under it
-# For the lower and the upper storey:
-RAISE = 8.0, 11.5  # degrees, inner end of the held chopstick while the ring is open
-ASIDE = 40.0, 43.0  # the last chopstick comes in from this far beside its place, mm
-CLIMB = 110.0, 170.0  # above the table on the way to the ring
-OVER = 40.0, 75.0  # above its place at the ring
-IN, LAY = 7.0, -1.0  # height of the last chopstick on its way in, and of every release. The hand stops 2 mm high
-OFF = (-55.0, 50.0, 60.0, 15.0, 55.0, 55.0, 62.0, 55.0, 0.0, 0.0)  # grasp from the middle towards the banded end
+# For each storey: the chopstick that is held up, those laid on it one after the other, the last one pushed in under it
+ORDER = (3, 2, 1, 0), (6, 7, 4, 5), (8, 11, 10, 9)
+HANDS = ("left", "right"), ("right", "left"), ("left", "right")  # the hand that holds, the hand that lays
+RAISE = 8.0, 8.0, 10.0  # degrees, inner end of the held chopstick while the ring is open
+ASIDE = 40.0, 30.0, 40.0  # the last chopstick comes in from this far beside its place, mm
+CLIMB = 110.0, 150.0, 190.0, 170.0  # above the table on the way to the ring, and with the ivory chopsticks
+OVER = 40.0, 35.0, 75.0  # above its place at the ring
+AWAY = 0.0, 60.0, 0.0  # a laid chopstick first comes down from this far outside along its own line, clear of the other hand
+IN, LAY = (7.0, 12.0, 7.0), -1.0  # height of the last chopstick on its way in, and of every release. The hand stops 2 mm high
+# Grasp from the middle towards the banded end
+OFF = (-65.0, 50.0, 50.0, 0.0, 102.0, 0.0, 102.0, 102.0, 70.0, 70.0, 70.0, 70.0, -50.0, -50.0)
 PITCH = (0, 10, -10, 20, -20)
 CUP_Z, CUP_GRIP = 44.0, 44.0
 # Horizontal offsets of the drop points, mm. They make up for friction in the joint drives.
-CUP_TRIM = (5.0, 5.5), (-7.5, 2.5), (-5.0, 8.0), (3.5, 7.5)
-TRIM = (1.0, -1.5), (-1.0, -1.0), (-1.5, 1.5), (1.0, 0.0), (3.0, 4.0), (0.0, -1.0), (-2.0, 0.0), (-2.5, 0.0)
+CUP_TRIM = (4.0, 6.0), (-5.5, 1.5), (-5.0, 8.0), (3.0, 7.5)
+TRIM = (
+    *((1.0, -0.5), (0.0, 0.0), (0.5, 0.0), (2.0, 1.5)),
+    *((0.0, 0.0), (-1.0, 1.0), (-2.5, 0.0), (-2.0, 2.5)),
+    *((0.0, 0.0), (0.0, 3.5), (0.5, -2.0), (-0.5, -2.0)),
+)
 
 
 def raised():
     """Extra angle of every chopstick while the held one of its storey is up. Each lies on the one before it."""
     up = {}
-    for s, (held, *laid) in enumerate(STOREYS):
+    for s, (held, *laid) in enumerate(ORDER):
         ratio = (g.SEAT[s] - g.RIN[s]) / (g.SEAT[s] + g.RIN[s])
         up |= {k: RAISE[s] * ratio**j for j, k in enumerate((held, *laid))}
     return up
@@ -68,11 +75,11 @@ class Hand:
 
     def __init__(self, duo, side, i, targets):
         self.duo, self.side, self.i = duo, side, i
-        self.start = s = g.start_pose(i) if i < 2 * g.N else g.pair_start(i - 2 * g.N)
+        self.start = s = g.start_pose(i) if i < len(g.START) else g.pair_start(i - len(g.START))
 
         def path(tool):
             self.tool, self.deep = down(*tool), DEEP + abs(tool[1]) / 10
-            return [self.tcp(pose, lift) for pose, lift in ((s, 50), (s, 0), (s, CLIMB[i // g.N % 2]), *targets)]
+            return [self.tcp(pose, lift) for pose, lift in ((s, 50), (s, 0), (s, CLIMB[i // g.N]), *targets)]
 
         path(easiest(side, [(y, b) for b in PITCH for y in (90, -90)], path, f"stick{i}"))
 
@@ -90,7 +97,7 @@ class Hand:
         self.go(s, FREE, 25, 1)
         self.go(s, FREE, 0, 2)
         self.go(s, GRIP, 0, 1)
-        self.go(s, GRIP, CLIMB[self.i // g.N % 2])
+        self.go(s, GRIP, CLIMB[self.i // g.N])
 
 
 def shifted(pose, v):
@@ -128,9 +135,9 @@ def both(duo, *paths):
 
 def storey(d, s):
     """One closed ring. Yields after every chopstick."""
-    held, *laid = STOREYS[s]
+    (held, *laid), (holds, lays) = ORDER[s], HANDS[s]
     high, *low = (about_seat(held, a * RAISE[s]) for a in (1, 0.6, 0.3, 0.06, 0))
-    hold = Hand(d, "left", held, [(high, 45), (high, 2)])
+    hold = Hand(d, holds, held, [(high, 45), (high, 2)])
     hold.pick()
     hold.go(high, GRIP, 45)
     hold.go(high, GRIP, 2, 3)
@@ -140,20 +147,21 @@ def storey(d, s):
         p = about_seat(k, UP[k])
         out = np.array([*g.frame(k)[1], 0]) * (ASIDE[s] if k == laid[-1] else 0)
         near = shifted(p, out)
-        h = Hand(d, "right", k, [(near, OVER[s]), (near, IN), (p, IN), (p, LAY), (p, OVER[s])])
+        far = shifted(near, AWAY[s] * np.array([*g.frame(k)[0], 0]))
+        h = Hand(d, lays, k, [(far, OVER[s]), (near, OVER[s]), (near, IN[s]), (p, IN[s]), (p, LAY), (p, OVER[s])])
         h.pick()
         for pose, gap, z, n in (
+            (far, GRIP, OVER[s], 0),
             (near, GRIP, OVER[s], 1),
             (near, GRIP, 25, 1),
-            (near, GRIP, IN, 1),
-            (p, GRIP, IN, 1),
+            (near, GRIP, IN[s], 1),
+            (p, GRIP, IN[s], 1),
             (p, GRIP, LAY, 2),
             (p, FREE, LAY, 1),
             (p, FREE, OVER[s], 0),
         ):
             h.go(pose, gap, z, n)
-        if k == laid[-1]:
-            d.to(right="home")
+        d.to(**{lays: "home"})
         yield d.flush()
 
     for p in low:
@@ -161,6 +169,7 @@ def storey(d, s):
     d.hold(2)
     hold.go(p, FREE, LAY, 1)
     hold.go(p, FREE, 45)
+    d.to(**{holds: "home"})
     yield d.flush()
 
 
@@ -172,8 +181,8 @@ def actions():
     both(d, cup_path("right", 2), [dict(left="home")])
     d.to(right="home")
     yield d.flush()
-    yield from storey(d, 0)
-    yield from storey(d, 1)
+    for s in range(g.STOREYS):
+        yield from storey(d, s)
 
     a, b = np.array([*g.BOWL0, 31.0]), np.array([*g.CENTER, g.BOWL_Z + 31.0])
     way = (a + [0, 0, 60], a, a + [0, 0, 90], b + [0, 0, 28], b)
@@ -197,19 +206,20 @@ def actions():
         d.hold(n)
     for k in range(2):
         p = g.pair_pose(k)
-        h = Hand(d, "left", 2 * g.N + k, [(p, 25), (p, 1), (p, 25)])
+        h = Hand(d, "left", len(g.START) + k, [(p, 25), (p, 1), (p, 25)])
         h.pick()
-        for gap, z, n in ((GRIP, 25, 1), (GRIP, 4, 1), (GRIP, 1, 2), (FREE, 1, 1), (FREE, 25, 0)):
+        for gap, z, n in ((GRIP, 25, 1), (GRIP, 4, 1), (GRIP, 1, 2), (PART, 1, 1), (PART, 25, 0)):
             h.go(p, gap, z, n)
     d.to(left="home")
     yield d.flush()
 
     a, b = np.array([*g.SAKE0, 24.0]), np.array([*g.CENTER, g.BOWL_Z + g.RIM + g.W + 24.0])
     off = R.from_euler("z", -40, degrees=True).apply([90, 0, 0])  # between the open fingers, towards the arm
-    way = (a + [0, 0, 60], a, a + [0, 0, 150], b + [0, 0, 20], b, b + off)
+    way = (a + [0, 0, 100], a, a + [0, 0, 150], b + [0, 0, 20], b, b + off)
     r = down(*easiest("right", [(50, 0), (-130, 0)], lambda t: [(x, down(*t)) for x in way], "sake"))
     steps = (
-        (a + [0, 0, 60], 80, 0),
+        (a + [0, 0, 100], 80, 0),
+        (a + [0, 0, 20], 80, 1),
         (a, 80, 3),
         (a, 38, 2),
         (a + [0, 0, 150], 38, 0),
