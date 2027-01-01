@@ -1,81 +1,167 @@
-"""Open-loop reference. Millimetres and degrees."""
+"""Open-loop reference. Millimetres and degrees. Public move_j actions only."""
 
-import numpy as np
+from itertools import zip_longest
 
 import layout as L
+import numpy as np
 from arms import Duo, down
 
-T = L.TOP * 1000
-Z = T + 15.0  # pad tips 2 mm above the board, below the middle of the cable
-GRIP, FREE = 0.0, 24.0
+Z = L.TOP * 1000 + 14.0  # pad tips 1 mm above the board, below the middle of the wire
+GRIP, FREE = 0.0, 30.0
+CARRY = 32.0  # clears two wires on top of each other
+HOVER = 32.0
+SLACK = 4.0  # left in every side wire
+X, Y = [1000 * v for v in L.COLUMNS], [1000 * v for v in L.ROWS]
+STEP, FRONT, LOOP = 1000 * L.STEP, 1000 * L.FRONT, 1000 * L.NARROW
+INSET = 7.0  # the pads hold the wire this far from its end
+PARKED = 1000 * L.start()["red"][-1, 1] - INSET
+FAR = FRONT + L.LONG * STEP - INSET  # where a front wire is held when it lies straight
+PARKED_SIDE = 1000 * L.start()["brown"][-1, 0] + INSET
+OUT = L.WIDE * STEP - 1000 * L.SIDE - INSET  # the same for a side wire
+
+# A front wire is folded back with about half a turn of the wrist into the free strip on the side of the middle, so that its
+# end lies in line with the wire that leads to it. The hand can then take it again near the tip.
+TAKEN = [0.0, 1.5, 5.5, 9.0]  # length that 0 to 3 crossings have taken up
+# Distance of the pads from the tip when they fold the wire and when they take it again. Folded with a longer end, the last
+# bit of wire hangs down and can buckle when it lands. Taken again closer to the tip, it can slip out.
+HOLD, AGAIN = 10.0, 16.0
+RECOIL = 3.0  # the end springs back by this much when it is let go
+LAID = {1: -318.0, 2: -170.0}  # where the pads put it down, along y, by the side wire in front of which it is folded
+TURN = {(1, 2): 172}  # half a turn is out of reach here
 
 
-class Hand:
-    def __init__(self, duo, side):
-        self.d, self.side, self.at = duo, side, None
-
-    def go(self, x, y, z, gap=GRIP, n=0, yaw=90, step=25.0):
-        """Straight, in short pieces, so that the soft arm never snatches the cable. z is above the grasp height."""
-        a, b = self.at, np.array([x, y, Z + z], float)
-        k = 1 if a is None or gap > 20 else max(1, int(np.ceil(np.linalg.norm(b - a) / step)))
-        for i in range(1, k + 1):
-            self.d.to(**{self.side: (b if k == 1 else a + (b - a) * i / k, down(yaw if self.side == "right" else -yaw), gap)})
-        self.at = b
-        self.d.hold(n)
-
-    def grasp(self, x, y, yaw=90):
-        self.go(x, y, 60, FREE, 1, yaw), self.go(x, y, 0, FREE, 1, yaw), self.go(x, y, 0, GRIP, 2, yaw)
-
-    def release(self, x, y, yaw=90, lift=60):
-        self.go(x, y, 2, GRIP, 2, yaw), self.go(x, y, 2, FREE, 1, yaw), self.go(x, y, lift, FREE, 0, yaw)
-
-    def home(self):
-        self.d.to(**{self.side: "home"})
-        self.at = None
+def turn(c, row):
+    """The left wrist turns clockwise, the right one the other way."""
+    return TURN.get((c, row), 180) * (-1 if c < 3 else 1)
 
 
-LOW, OVER = 14.0, 30.0
+def aside(c):
+    """From a front wire to the middle of the free strip next to it, on the side of the middle. Orange leans into its strip."""
+    return (X[c + 1] - X[c] if c < 3 else X[c - 1] - X[c]) / 2 + 7 * (c == 1)
 
-TAIL = (-55, 39, 82)  # where the east tail rests after the first pass, and the jaw direction across it
+
+def end(crossed):
+    """Height of the wire end along y when the wire lies straight."""
+    return FRONT + L.LONG * STEP - TAKEN[crossed]
+
+
+def carry(yaw, *path, gap=FREE, leave=FREE, settle=False):
+    """Take the wire at the first point, move it along the path and put it down at the last.
+
+    Points are x, y, height above the grasp and yaw. `yaw` is the default. Jaws close along the yaw direction.
+    `gap` and `leave` are the openings before the grasp and after the release. With `settle` the hand stops once more just
+    above the wires, because it swings sideways by up to 11 mm on the way down.
+    """
+    pts = [(np.array(p[:2], float), CARRY if len(p) < 3 else p[2], yaw if len(p) < 4 else p[3]) for p in path]
+    (a, _, first), (b, _, last) = pts[0], pts[-1]
+    at = lambda p, z, w, gap: ((*p, Z + z), down(w), gap)
+    yield from [at(a, HOVER, first, gap)] * 2  # let the arm settle before the pads go down beside the wire
+    if settle:
+        yield from [at(a, 13, first, gap)] * 2
+    yield from [at(a, 0, first, gap)] * 2
+    yield from [at(a, 0, first, GRIP)] * 2
+    yield at(a, 20, first, GRIP)
+    for p, z, w in pts[1:-1]:
+        yield at(p, z, w, GRIP)
+    # Come down slowly while still pulling, so that no slack piles up under the hand.
+    u = b - pts[-2][0]
+    yield at(b - 11 * u / np.linalg.norm(u), 13, last, GRIP)
+    yield from [at(b, 3, last, GRIP)] * 2
+    yield at(b, 3, last, leave)
+    yield at(b, HOVER, last, leave)
+
+
+def unpark(c):
+    x, s = X[c], -np.sign(X[c])  # the loop lies on this side
+    return carry(
+        0, (x, PARKED), (x + s * (LOOP + 4), FRONT - 10), (x + s * 14, FRONT + 33), (x - s * 5, FRONT + 78), (x - s * 4, 0),
+        (x - s * 3, FAR - 35), (x, FAR), gap=26,
+    )
+
+
+def fold(c, row):
+    x, y, w, g = X[c], LAID[row], turn(c, row), aside(c)
+    return carry(
+        0, (x, end(row) - HOLD), (x + 0.6 * g, FAR - 30, CARRY, 0.2 * w), (x + g, (y + FAR) / 2, CARRY, 0.55 * w),
+        (x + g, y + 30, CARRY, 0.9 * w), (x + g, y, 0, w),
+    )
+
+
+def unfold(c, row, crossed):
+    """Bring the wire over its lane before it crosses the next side wire, so that it does not lean into the free strip."""
+    x, y, w, g = X[c], LAID[row], turn(c, row), aside(c)
+    out = 6 * np.sign(g)
+    along = np.radians(90 + w)  # direction of the end in the pads
+    a = np.array([x + g, y]) + (HOLD - AGAIN - RECOIL) * np.array([np.cos(along), np.sin(along)])
+    return carry(
+        0, (*a, 0, w), (x + 0.6 * g, y + 40, CARRY, 0.6 * w), (x - out, max(y + 65, Y[row] - 25), CARRY, 0.25 * w),
+        (x - out / 2, FAR - 35), (x, end(crossed) - AGAIN + 2), gap=24 if c == 1 else FREE, settle=True,
+    )
+
+
+MEET = (X[2] + X[3]) / 2  # where the second arm takes over, in the middle lane
+
+
+def near(r):
+    s, y = L.side(r), Y[r]
+    return carry(
+        90 * s, (s * PARKED_SIDE, y), (s * (PARKED_SIDE + 15), y + 46), (s * (1000 * L.SIDE - 18), y + 46), (s * 185, y + 18),
+        (MEET + s * 34, y), (MEET - s * 6, y),
+    )
+
+
+def far(r):
+    """Take the end behind its tip. It has sprung back by 6 to 11 mm since the other hand let it go."""
+    s, y = L.side(r), Y[r]
+    return carry(-90 * s, (MEET + s * (6, 8, 6)[r], y), (MEET - s * 47, y), (s * (35 - OUT), y), (s * (SLACK - OUT), y))
+
+
+def both(d, left=(), right=()):
+    """Run two paths side by side. An arm without a path waits at home, out of the way."""
+    idle = [k for k, v in (("left", left), ("right", right)) if not v]
+    for a, b in zip_longest(left, right):
+        now = {k: v for k, v in (("left", a), ("right", b)) if v is not None}
+        d.to(**now, **dict.fromkeys(idle, "home"))
+
+
+def pairs(cols, front=False):
+    """Columns that can be worked at the same time. The forearms need 230 mm between the hands.
+
+    They meet over the front edge, so only one arm at a time puts wires down or takes them up there, the right one first.
+    """
+    if front:
+        return [(None, c) for c in cols if c > 2] + [(c, None) for c in cols if c < 3]
+    cols, out = sorted(cols), []
+    for a in [c for c in cols if c < 3]:
+        far = [c for c in cols if c > 2 and X[c] - X[a] > 230]
+        b = max(far) if far else None
+        cols.remove(a)
+        if b is not None:
+            cols.remove(b)
+        out.append((a, b))
+    return out + [(None, b) for b in cols]
 
 
 def actions():
     d = Duo()
-    east, west = Hand(d, "right"), Hand(d, "left")
-    cable = L.start() * 1000
-
-    # East end: clockwise once round the east peg, over itself, then up to the north peg.
-    x, y, _ = cable[-2]
-    east.grasp(x, y)
-    east.go(105, -75, 45), east.go(90, -60, 25), east.go(90, -30, LOW)
-    yield d.flush()
-    for x, y in [(100, 14), (140, 32), (195, 56), (224, 36), (230, -10), (214, -60), (178, -88), (140, -90)]:
-        east.go(x, y, LOW)
-    yield d.flush()
-    for x, y, z in [(114, -90, OVER), (78, -72, OVER), (62, -45, LOW), (54, -10, LOW), (44, 28, LOW), (18, 54, LOW), (-32, 58, LOW), (-67, 43, LOW)]:
-        east.go(x, y, z)
-    east.release(-64, 42, lift=25)
-    east.go(-30, 45, 60, FREE)
-    east.home()
-    yield d.flush()
-
-    # West end: round the west peg from the front, then behind it to the front of the north peg and over the east half.
-    x, y, _ = cable[1]
-    west.grasp(x, y)
-    for x, y, z in [(-100, -86, 25), (-140, -82, LOW), (-182, -68, LOW), (-194, -28, LOW), (-178, 12, LOW), (-140, 22, LOW)]:
-        west.go(x, y, z)
-    yield d.flush()
-    for x, y, z in [(-90, -10, LOW), (-45, -34, LOW), (0, -40, LOW), (25, -42, OVER), (58, -34, OVER), (76, -4, OVER)]:
-        west.go(x, y, z)
-    west.release(70, 22, lift=45)
-    west.home()
-    yield d.flush()
-
-    # East tail again: down the west side of the north peg and over the west half.
-    x, y, yaw = TAIL
-    east.go(-30, 45, 60, FREE, 0, yaw), east.go(x, y, 30, FREE, 1, yaw), east.go(x, y, 0, FREE, 1, yaw), east.go(x, y, 0, GRIP, 2, yaw)
-    for x, y, z in [(-50, 14, 10), (-42, -6, 20), (-38, -26, 20)]:
-        east.go(x, y, z, yaw=30)
-    east.release(-37, -34, 30)
-    east.home()
+    state = {}  # "in" when the wire lies straight, or the side wire in front of which it is folded back
+    for r in range(4):
+        straight, back = {}, {}
+        for c in range(6):
+            under = r == 3 or not L.OVER[r, c]
+            if under and state.get(c) != "in":
+                straight[c] = list(unfold(c, state[c], r) if c in state else unpark(c))
+                state[c] = "in"
+            elif not under and state.get(c) == "in":
+                back[c], state[c] = list(fold(c, r)), r
+        for jobs in (straight, back):  # first straighten, so that no hand has to work next to a folded end
+            for a, b in pairs(jobs, front=r > 1 or jobs is back):
+                both(d, jobs.get(a, ()), jobs.get(b, ()))
+                yield d.flush()
+        if r < 3:
+            one, two = ("left", "right") if L.side(r) < 0 else ("right", "left")
+            both(d, **{one: list(near(r))})
+            both(d, **{two: list(far(r))})
+            yield d.flush()
+    d.to(left="home", right="home")
     yield d.flush()

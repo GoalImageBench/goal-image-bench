@@ -1,6 +1,6 @@
 [task]
 id = "harness_routing"
-name = "Route and interlock a cable on a harness board"
+name = "Weave nine wires on a harness board"
 version = "0.1.0"
 station = "dual_yam"
 time_limit_s = 900
@@ -8,5 +8,3 @@ time_limit_s = 900
 [images]
 goals = ["routed_close", "routed"]
 
-[submission]
-evaluation = "261231-083247-harness_routing-eval-claude-654e5a9eca71"

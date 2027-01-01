@@ -1,21 +1,43 @@
-"""Shared measurements in metres, table frame."""
+"""Shared measurements in metres, table frame.
+
+Six wires come from the front clips and three from the side clips. Names count from the left and from the front.
+"""
 
 from pathlib import Path
 
 import numpy as np
 
-BOARD = (0.480, 0.330, 0.006)
-BOARD_XY = (0.0, -0.067)
-TOP = BOARD[2]
-PEG_R, PEG_H = 0.014, 0.045
-PEGS = {"west": (-0.140, -0.030), "east": (0.140, -0.030), "north": (0.0, 0.004)}
-CLAMP = (0.0, -0.205)
-
-RADIUS, STEP = 0.005, 0.0125  # 10 mm braided cable, one node every 12.5 mm
+THICK = 0.006
+TOP = THICK
+# Centre and size in plan of the three panels of the form board.
+PANELS = {
+    "board": ((0.0, -0.1075), (0.530, 0.485)),
+    "wing_left": ((-0.3975, -0.0475), (0.265, 0.275)),
+    "wing_right": ((0.3975, -0.0475), (0.265, 0.275)),
+}
+RADIUS, STEP = 0.005, 0.015  # 10 mm braided wire, one node every 15 mm
 DENSITY = 0.12  # kg/m, as for a light three-core flex
-HALF = {"west": 47, "east": 59}  # segments from the clamp to each end
-MID = HALF["west"]  # node held in the middle of the clamp
-PINNED = [MID - 1, MID, MID + 1]
+COLUMNS = [-0.195, -0.120, -0.045, 0.045, 0.120, 0.195]
+ROWS = [-0.135, -0.060, 0.015]
+NARROW, BROAD = 0.032, 0.040  # width of the loop in which a front wire and a side wire lie at the start
+FRONT, SIDE = -0.213, 0.281  # clips
+LONG, WIDE = 22, 37  # segments of a front wire and of a side wire
+CLIP = 0.014
+
+# x where the front wire lies over the side wire. Rows from the front, columns from the left.
+OVER = np.array([[mark == "x" for mark in row] for row in (".x.x.x", "x.x.x.", ".x.xx.")])
+
+FRONT_WIRES = ["red", "orange", "yellow", "green", "blue", "violet"]
+SIDE_WIRES = ["black", "brown", "teal"]
+COLOR = dict(
+    red=(196, 32, 30), orange=(236, 120, 20), yellow=(240, 200, 30), green=(40, 140, 60), blue=(30, 80, 190),
+    violet=(120, 60, 160), black=(36, 36, 40), brown=(110, 66, 36), teal=(20, 150, 160),
+)
+
+
+def side(r):
+    """Side wires come from the left and from the right in turn. -1 is left."""
+    return -1 if r % 2 == 0 else 1
 
 
 def chain(path, count, step=STEP):
@@ -24,7 +46,7 @@ def chain(path, count, step=STEP):
     out, i = [path[0]], 1
     while len(out) <= count:
         if i >= len(path):
-            raise ValueError("Path too short for the cable")
+            raise ValueError("Path too short for the wire")
         if np.linalg.norm(path[i] - out[-1]) < step:
             i += 1
             continue
@@ -33,30 +55,41 @@ def chain(path, count, step=STEP):
             m = (lo + hi) / 2
             lo, hi = (m, hi) if np.linalg.norm(a + (b - a) * m - out[-1]) < step else (lo, m)
         out.append(a + (b - a) * hi)
-        path = np.vstack([path[: i], out[-1], path[i:]])
+        path = np.vstack([path[:i], out[-1], path[i:]])
         i += 1
     return np.array(out)
 
 
-def slack(sign, count):
-    """Half of the cable laid out in rows, from the clamp towards the pegs."""
-    pitch, far, near = 0.030, 0.134, 0.028
-    t = np.linspace(-np.pi / 2, np.pi / 2, 100)[1:]
-    path = [np.c_[np.linspace(0, far, 300), np.zeros(300)]]
-    for row in range(5):
-        end, side = (far, 1) if row % 2 == 0 else (near, -1)
-        path.append(np.c_[end + side * pitch / 2 * np.cos(t), pitch * (row + 0.5) + pitch / 2 * np.sin(t)])
-        path.append(np.c_[np.linspace(end, near if side > 0 else far, 300)[1:], np.full(299, pitch * (row + 1))])
-    x, y = np.concatenate(path).T
-    return chain(np.c_[sign * x + CLAMP[0], y + CLAMP[1]], count)
+def parked(count, back, width):
+    """Out of the clip along +u, round to +v, back past the clip and round again behind it."""
+    t, r = np.linspace(0, np.pi, 60), width / 2
+    out = STEP + 0.0005
+    path = np.vstack([
+        np.c_[np.linspace(0, out, 40), np.zeros(40)],
+        np.c_[out + r * np.sin(t), r - r * np.cos(t)][1:],
+        np.c_[np.linspace(out, -back, 300), np.full(300, width)][1:],
+        np.c_[-back - r * np.sin(t), r + r * np.cos(t)][1:],
+        np.c_[np.linspace(-back, 0.1, 300), np.zeros(300)][1:],
+    ])
+    return chain(path, count)
 
 
 def start():
-    a, b = slack(-1, HALF["west"]), slack(1, HALF["east"])
-    xy = np.r_[a[::-1], b[1:]]
-    return np.c_[xy, np.full(len(xy), TOP + RADIUS)]
+    wires = {}
+    for x, name in zip(COLUMNS, FRONT_WIRES, strict=True):
+        u, v = parked(LONG, 0.110, NARROW).T
+        wires[name] = np.c_[x - np.sign(x) * v, FRONT + u]  # the loops lie on the side of the middle, clear of the arms
+    for r, name in enumerate(SIDE_WIRES):
+        u, v = parked(WIDE, 0.216, BROAD).T
+        wires[name] = np.c_[side(r) * (SIDE - u), ROWS[r] + v]
+    return {k: np.c_[xy, np.full(len(xy), TOP + RADIUS)] for k, xy in wires.items()}
 
 
 def goal():
-    """Rest shape of the cable at the end of a physics run of the reference."""
-    return np.loadtxt(Path(__file__).with_name("assets") / "routed.csv", delimiter=",")
+    """Rest shape of the wires at the end of a physics run of the reference."""
+    rows = np.loadtxt(Path(__file__).with_name("assets") / "routed.csv", delimiter=",")
+    out, i = {}, 0
+    for k, p in start().items():
+        out[k] = rows[i : i + len(p)]
+        i += len(p)
+    return out

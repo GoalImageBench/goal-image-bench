@@ -6,89 +6,100 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from score import MID, WINDOW, crossings, score
+from score import FRONT, SIDE, WINDOW, score
 
 run = Path(sys.argv[1])
 rows = [json.loads(line) for line in (run / "frames.jsonl").open()]
 goals = json.loads((run / "goals.json").read_text())
 last = rows[-WINDOW:]
+results = []
 
 
-def check(name, want, edit=None, frames=last):
+def grade(edit=None, frames=last):
     frames = copy.deepcopy(frames)
-    if edit:
-        for k, f in enumerate(frames):
-            cable = np.array(f["poses"]["cable"], float)
-            out = edit(k, f, cable)
-            f["poses"]["cable"] = (cable if out is None else out).tolist()
-    got = score(iter(frames), goals)
-    ok = abs(got["progress"] - want) < 1e-6
-    print("ok  " if ok else "FAIL", f"{got['progress']:.2f}", name, "" if ok else f"expected {want} {got}")
-    return ok
+    for k, f in enumerate(frames if edit else ()):
+        p = {n: np.array(f["poses"][n], float) for n in FRONT + SIDE}
+        edit(k, f, p)
+        f["poses"].update({n: v.tolist() for n, v in p.items()})
+    return score(iter(frames), goals)
 
 
-def swap(which):
-    """Exchange the heights of the two strands near one crossing."""
+def check(name, low, high, edit=None, frames=last):
+    got = [grade(e, frames) for e in (edit if isinstance(edit, list) else [edit])]
+    marks = [g["progress"] for g in got]
+    ok = low - 1e-6 <= min(marks) and max(marks) <= high + 1e-6
+    span = f"{min(marks):.3f}" + (f" to {max(marks):.3f} in {len(marks)} cases" if len(marks) > 1 else "")
+    print("ok  " if ok else "FAIL", name, span, "" if ok else f"expected {low} to {high}")
+    results.append(ok)
+
+
+def reverse(*pairs):
+    """Exchange the heights of a front and a side wire where they cross."""
 
     def edit(k, f, p):
-        a, d = p[:-1, :2], np.diff(p[:, :2], axis=0)
-        for i in range(len(d)):
-            for j in range(i + 2, len(d)):
-                m = np.array([d[i], -d[j]]).T
-                if abs(np.linalg.det(m)) < 1e-14:
-                    continue
-                u, v = np.linalg.solve(m, a[j] - a[i])
-                kind = "west" if j < MID else "east" if i >= MID else "both"
-                if 0 <= u < 1 and 0 <= v < 1 and which(kind, a[i] + u * d[i]):
-                    one, two = slice(i - 1, i + 3), slice(j - 1, j + 3)
-                    p[one, 2], p[two, 2] = p[two, 2].mean(), p[one, 2].mean()
+        for a, b in pairs:
+            d = np.linalg.norm(p[a][:, None, :2] - p[b][None, :, :2], axis=2)
+            i, j = np.unravel_index(d.argmin(), d.shape)
+            one, two = slice(max(i - 2, 0), i + 3), slice(max(j - 2, 0), j + 3)
+            p[a][one, 2], p[b][two, 2] = p[b][two, 2].mean(), p[a][one, 2].mean()
 
     return edit
 
 
-def straight(p, first, last, heading):
-    """Lay the cable from node `first` to an end straight out."""
-    step = 1 if last > first else -1
-    idx = np.arange(first, last + step, step)
-    n = np.arange(len(idx))[:, None]
-    p[idx, :2] = p[first, :2] + n * 0.0125 * np.array(heading)
-    p[idx, 2] = p[first, 2]
+def stack(top):
+    """All wires of one family lie across the other family."""
+
+    def edit(k, f, p):
+        for n in FRONT + SIDE:
+            p[n][:, 2] = 0.022 if n in top else 0.011
+
+    return edit
 
 
-def off_east_peg(k, f, p):
-    straight(p, MID + 1, len(p) - 1, (1.0, 0.0))
+def back(*names, keep=2):
+    """Lay wires straight away from the weave, from node `keep` on."""
 
+    def edit(k, f, p):
+        for n in names:
+            a = p[n][keep].copy()
+            u = np.array([0, -1.0]) if n in FRONT else np.array([np.sign(p[n][0, 0]), 0.0])
+            m = np.arange(len(p[n]) - keep)[:, None]
+            p[n][keep:, :2], p[n][keep:, 2] = a[:2] + 0.015 * m * u, a[2]
 
-def off_west_peg(k, f, p):
-    straight(p, MID - 1, 0, (-1.0, 0.0))
-
-
-def unrouted(k, f, p):
-    off_east_peg(k, f, p)
-    off_west_peg(k, f, p)
+    return edit
 
 
 def hand(k, f, p):
-    f["contacts"].append(dict(bodies=["left_pad", "cable"], normal_N=0.4, distance_m=0.0, xyz=[0, 0, 0]))
+    f["contacts"].append(dict(bodies=["left_pad", "teal"], normal_N=0.4, distance_m=0.0, xyz=[0, 0, 0]))
 
 
-results = [
-    check("finished", 1.00),
-    check("east crossing at the north peg reversed", 0.50, swap(lambda k, x: k == "both" and x[0] > 0)),
-    check("west crossing at the north peg reversed", 0.50, swap(lambda k, x: k == "both" and x[0] < 0)),
-    check("turn round the east peg passes under instead of over", 0.50, swap(lambda k, x: k == "east")),
-    check("mirrored: every crossing reversed", 0.30, swap(lambda k, x: True)),
-    check("a gripper still on the cable", 0.0, hand),
-    check("cable still moving", 0.0, lambda k, f, p: p + [0.0003 * k, 0, 0]),
-    check("west half routed, east half never picked up", 0.12, off_east_peg),
-    check("east half routed, west half never picked up", 0.28, off_west_peg),
-    check("both halves pulled straight", 0.0, unrouted),
-    check("start", 0.0, frames=rows[:WINDOW]),
-]
+def creep(k, f, p):
+    p["green"][:, 0] += 0.0005 * k
+
+
+def short(k, f, p):
+    """The last wire crosses everything, but its end is bunched up 60 mm short."""
+    p["teal"][-5:, :2] = p["teal"][-5, :2]
+
+
+pairs = [(a, b) for a in FRONT for b in SIDE]
+check("finished", 1, 1)
+check("any one crossing reversed", 0, 0.38, [reverse(p) for p in pairs])
+check("every crossing reversed", 0, 0, reverse(*pairs))
+check("two reversed on one side wire", 0, 0.35, [reverse((a, s), (b, s)) for s in SIDE for a, b in zip(FRONT, FRONT[1:], strict=False)])
+check("plain weave, blue and violet like the others", 0, 0.35, reverse(("blue", "teal"), ("violet", "teal")))
+check("front wires all on top, no weave", 0, 0, stack(FRONT))
+check("side wires all on top, no weave", 0, 0, stack(SIDE))
+check("last side wire missing", 0, 0.25, back(*SIDE[2:]))
+check("only the first side wire laid", 0, 0.02, back(*SIDE[1:]))
+check("one front wire missing", 0, 0.31, [back(n) for n in FRONT])
+check("one end bunched up short", 0, 0.39, short)
+check("a gripper still on a wire", 0, 0, hand)
+check("a wire still moving", 0, 0, creep)
+check("start", 0, 0, frames=rows[:WINDOW])
 step = {}
 for i, f in enumerate(rows):
     step[f["step"]] = i
-for n, i in step.items():
-    print(f"     {score(iter(rows[max(0, i - WINDOW + 1) : i + 1]), goals)['progress']:.2f}  after motion {n}")
-print("crossings", crossings(last[-1]["poses"]["cable"]))
+marks = [score(iter(rows[max(0, i - WINDOW + 1) : i + 1]), goals)["progress"] for i in step.values()]
+print("after each motion", " ".join(f"{m:.3f}" for m in marks))
 sys.exit(not all(results))

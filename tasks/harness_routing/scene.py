@@ -1,46 +1,38 @@
-"""A harness board with three pegs and one loose cable, clipped down at its middle."""
+"""A form board with nine loose wires, each held in a clip at one end."""
 
 import layout as L
-import numpy as np
-import trimesh
 
 from gib.sdk import Camera, Scene
 
 BLACK = (0.05, 0.05, 0.05)
-# From above the front edge of the board. All three pegs and every crossing are in view.
-CLOSE = dict(eye=(0.0, -0.33, 0.30), target=(0.0, -0.035, 0.01), fx=1250, fy=1250)
-
-
-def peg():
-    """Turned peg with a rounded head."""
-    r, h, c = L.PEG_R, L.PEG_H, 0.003
-    t = np.linspace(0, np.pi / 2, 7)
-    line = [(0, 0), (r, 0), *zip(r - c + c * np.cos(t), h - c + c * np.sin(t), strict=True), (0, h)]
-    return trimesh.creation.revolve(np.array(line), sections=40)
+GREY = (0.78, 0.80, 0.78)
+# From above the front edge of the board. All 18 crossings are in view.
+CLOSE = dict(eye=(0.0, -0.34, 0.62), target=(0.0, -0.055, 0.0), fx=1250, fy=1250)
 
 
 def setup(label):
     s = Scene(camera=Camera(**CLOSE) if label == "routed_close" else None)
-    s.box(
-        "board", L.BOARD, xyz=(*L.BOARD_XY, L.BOARD[2] / 2), mass=0.6, fixed=True,
-        color=(0.78, 0.80, 0.78), friction=0.4,
-    )
-    for name, (x, y) in L.PEGS.items():
-        s.mesh(
-            f"peg_{name}", peg(), xyz=(x, y, L.TOP), mass=0.05, fixed=True,
-            color=(0.02, 0.05, 0.16), friction=0.25, roughness=0.35,
+    for name, (xy, size) in L.PANELS.items():
+        s.box(name, (*size, L.THICK), xyz=(*xy, L.THICK / 2), mass=0.6, fixed=True, color=GREY, friction=0.8)
+    wires = L.start() if label == "initial" else L.goal()
+    for name, nodes in wires.items():
+        s.rope(
+            name, nodes, radius=L.RADIUS, node_mass=L.DENSITY * L.STEP, friction=0.5, color=L.COLOR[name], pinned=[0, 1],
         )
-    s.rope(
-        "cable", L.start() if label == "initial" else L.goal(), radius=L.RADIUS,
-        node_mass=L.DENSITY * L.STEP, friction=0.5, color=(224, 86, 20), pinned=L.PINNED,
-    )
-    # Saddle clip over the fixed middle of the cable: a bridge on two feet.
-    x, y = L.CLAMP
-    under = 2 * L.RADIUS + 0.0005
-    s.box("clip", (0.022, 0.022, 0.004), xyz=(x, y, L.TOP + under + 0.002), mass=0.01, fixed=True, color=BLACK, friction=0.4)
-    for name, side in (("front", -1), ("back", 1)):
+    # One saddle clip per wire: a bridge on two feet over the fixed end.
+    under, w, foot = 2 * L.RADIUS + 0.0005, L.CLIP, 0.003
+    spots = [(n, x, L.FRONT, True) for n, x in zip(L.FRONT_WIRES, L.COLUMNS, strict=True)]
+    spots += [(n, L.side(r) * L.SIDE, L.ROWS[r], False) for r, n in enumerate(L.SIDE_WIRES)]
+    for name, x, y, along in spots:
+        gap = L.RADIUS + 0.0005 + foot / 2
+        full = 2 * gap + foot
         s.box(
-            f"clip_{name}", (0.022, 0.004, under), xyz=(x, y + side * 0.009, L.TOP + under / 2),
+            f"clip_{name}", (full, w, 0.003) if along else (w, full, 0.003), xyz=(x, y, L.TOP + under + 0.0015),
             mass=0.005, fixed=True, color=BLACK, friction=0.4,
         )
+        for k, d in enumerate((-gap, gap)):
+            s.box(
+                f"clip_{name}_{k}", (foot, w, under) if along else (w, foot, under),
+                xyz=(x + d * along, y + d * (not along), L.TOP + under / 2), mass=0.003, fixed=True, color=BLACK, friction=0.4,
+            )
     return s
