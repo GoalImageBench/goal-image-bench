@@ -1,17 +1,17 @@
-"""Grade a weave of nine wires crossing by crossing. The shape between the crossings is free."""
+"""Grade a weave of ten wires crossing by crossing. The shape between the crossings is free."""
 
 from collections import deque
 
 import numpy as np
 
 FRONT = ["red", "orange", "yellow", "green", "blue", "violet"]  # from the left
-SIDE = ["black", "brown", "teal"]  # from the front
+SIDE = ["black", "brown", "teal", "pink"]  # from the front
 WIRES = FRONT + SIDE
 WIRE_R = 0.005
 WINDOW = 15  # samples, half a second
-STILL = 0.005  # m, a limp wire that hangs over others keeps trembling by up to 3 mm
+STILL = 0.005  # m, a limp wire that hangs over others can keep trembling by 1 mm or more
 END = 0.045  # m, accepted distance of a loose end from its pictured place
-WEIGHTS = dict(woven=24, wires=16, pattern=60)
+WEIGHTS = dict(woven=24, wires=16, pattern=50, ends=10)
 
 
 def crossings(p, q):
@@ -71,9 +71,9 @@ def score(record, goals):
     marks["woven"] = float((right[:-1] & right[1:])[top[:-1] != top[1:]].mean())
     clean = {k: all(have[p] == want[p] for p in want if k in p) for k in WIRES}
     home = {k: bool(np.linalg.norm(now[k][-1, :2] - goal[k][-1, :2]) < END) for k in WIRES}
-    done = [clean[k] and home[k] for k in WIRES]
-    marks["wires"] = float(np.mean(done))
-    marks["pattern"] = float(all(done))
+    marks["wires"] = float(np.mean([clean[k] for k in WIRES]))
+    marks["pattern"] = float(all(clean.values()))
+    marks["ends"] = float(np.mean([clean[k] and home[k] for k in WIRES]))
     total = sum(WEIGHTS[k] * v for k, v in marks.items()) / 100
     picture = ["".join("x" if v else "." for v in r) for r in right[::-1]]
     return dict(progress=float(total), components=marks, right=picture, ends=[k for k in WIRES if home[k]], **state)

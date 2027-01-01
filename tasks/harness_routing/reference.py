@@ -21,7 +21,7 @@ OUT = L.WIDE * STEP - 1000 * L.SIDE - INSET  # the same for a side wire
 
 # A front wire is folded back with about half a turn of the wrist into the free strip on the side of the middle, so that its
 # end lies in line with the wire that leads to it. The hand can then take it again near the tip.
-TAKEN = [0.0, 1.5, 5.5, 9.0]  # length that 0 to 3 crossings have taken up
+TAKEN = [0.0, 1.5, 5.5, 9.0, 12.5]  # length that 0 to 4 crossings have taken up
 # Distance of the pads from the tip when they fold the wire and when they take it again. Folded with a longer end, the last
 # bit of wire hangs down and can buckle when it lands. Taken again closer to the tip, it can slip out.
 HOLD, AGAIN = 10.0, 16.0
@@ -45,12 +45,13 @@ def end(crossed):
     return FRONT + L.LONG * STEP - TAKEN[crossed]
 
 
-def carry(yaw, *path, gap=FREE, leave=FREE, settle=False):
+def carry(yaw, *path, gap=FREE, leave=FREE, settle=False, over=False):
     """Take the wire at the first point, move it along the path and put it down at the last.
 
     Points are x, y, height above the grasp and yaw. `yaw` is the default. Jaws close along the yaw direction.
     `gap` and `leave` are the openings before the grasp and after the release. With `settle` the hand stops once more just
-    above the wires, because it swings sideways by up to 11 mm on the way down.
+    above the wires, because it swings sideways by up to 11 mm on the way down. With `over` it comes straight down at the
+    end and lets go 12 mm up, so that neither the wire nor the pads push the last side wire along.
     """
     pts = [(np.array(p[:2], float), CARRY if len(p) < 3 else p[2], yaw if len(p) < 4 else p[3]) for p in path]
     (a, _, first), (b, _, last) = pts[0], pts[-1]
@@ -63,11 +64,12 @@ def carry(yaw, *path, gap=FREE, leave=FREE, settle=False):
     yield at(a, 20, first, GRIP)
     for p, z, w in pts[1:-1]:
         yield at(p, z, w, GRIP)
-    # Come down slowly while still pulling, so that no slack piles up under the hand.
     u = b - pts[-2][0]
-    yield at(b - 11 * u / np.linalg.norm(u), 13, last, GRIP)
-    yield from [at(b, 3, last, GRIP)] * 2
-    yield at(b, 3, last, leave)
+    u, low = u / np.linalg.norm(u), 12 if over else 3
+    # Otherwise it comes down slowly while still pulling, so that no slack piles up under the hand.
+    yield at(b + 6 * u, CARRY, last, GRIP) if over else at(b - 11 * u, 13, last, GRIP)
+    yield from [at(b, low, last, GRIP)] * 2
+    yield at(b, low, last, leave)
     yield at(b, HOVER, last, leave)
 
 
@@ -96,6 +98,7 @@ def unfold(c, row, crossed):
     return carry(
         0, (*a, 0, w), (x + 0.6 * g, y + 40, CARRY, 0.6 * w), (x - out, max(y + 65, Y[row] - 25), CARRY, 0.25 * w),
         (x - out / 2, FAR - 35), (x, end(crossed) - AGAIN + 2), gap=24 if c == 1 else FREE, settle=True,
+        over=crossed == len(Y),
     )
 
 
@@ -103,9 +106,9 @@ MEET = (X[2] + X[3]) / 2  # where the second arm takes over, in the middle lane
 
 
 def near(r):
-    s, y = L.side(r), Y[r]
+    s, y, v = L.side(r), Y[r], L.loop(r)
     return carry(
-        90 * s, (s * PARKED_SIDE, y), (s * (PARKED_SIDE + 15), y + 46), (s * (1000 * L.SIDE - 18), y + 46), (s * 185, y + 18),
+        90 * s, (s * PARKED_SIDE, y), (s * (PARKED_SIDE + 15), y + 46 * v), (s * (1000 * L.SIDE - 18), y + 46 * v), (s * 185, y + 18 * v),
         (MEET + s * 34, y), (MEET - s * 6, y),
     )
 
@@ -113,7 +116,7 @@ def near(r):
 def far(r):
     """Take the end behind its tip. It has sprung back by 6 to 11 mm since the other hand let it go."""
     s, y = L.side(r), Y[r]
-    return carry(-90 * s, (MEET + s * (6, 8, 6)[r], y), (MEET - s * 47, y), (s * (35 - OUT), y), (s * (SLACK - OUT), y))
+    return carry(-90 * s, (MEET + s * (6, 8, 6, 8)[r], y), (MEET - s * 47, y), (s * (35 - OUT), y), (s * (SLACK - OUT), y))
 
 
 def both(d, left=(), right=()):
@@ -145,10 +148,11 @@ def pairs(cols, front=False):
 def actions():
     d = Duo()
     state = {}  # "in" when the wire lies straight, or the side wire in front of which it is folded back
-    for r in range(4):
+    rows = len(Y)
+    for r in range(rows + 1):
         straight, back = {}, {}
         for c in range(6):
-            under = r == 3 or not L.OVER[r, c]
+            under = r == rows or not L.OVER[r, c]
             if under and state.get(c) != "in":
                 straight[c] = list(unfold(c, state[c], r) if c in state else unpark(c))
                 state[c] = "in"
@@ -158,7 +162,7 @@ def actions():
             for a, b in pairs(jobs, front=r > 1 or jobs is back):
                 both(d, jobs.get(a, ()), jobs.get(b, ()))
                 yield d.flush()
-        if r < 3:
+        if r < rows:
             one, two = ("left", "right") if L.side(r) < 0 else ("right", "left")
             both(d, **{one: list(near(r))})
             both(d, **{two: list(far(r))})

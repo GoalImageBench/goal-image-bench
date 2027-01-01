@@ -1,4 +1,4 @@
-"""A form board with nine loose wires, each held in a clip at one end."""
+"""A form board with ten loose wires, each held in a clip at one end."""
 
 import layout as L
 
@@ -6,8 +6,8 @@ from gib.sdk import Camera, Scene
 
 BLACK = (0.05, 0.05, 0.05)
 GREY = (0.78, 0.80, 0.78)
-# From above the front edge of the board. All 18 crossings are in view.
-CLOSE = dict(eye=(0.0, -0.34, 0.62), target=(0.0, -0.055, 0.0), fx=1250, fy=1250)
+# From above the front edge of the board. All 24 crossings are in view.
+CLOSE = dict(eye=(0.0, -0.34, 0.66), target=(0.0, -0.045, 0.0), fx=1200, fy=1200)
 
 
 def setup(label):

@@ -3,15 +3,17 @@
 import copy
 import json
 import sys
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
-from score import FRONT, SIDE, WINDOW, score
+from score import FRONT, SIDE, WINDOW, score, table
 
 run = Path(sys.argv[1])
 rows = [json.loads(line) for line in (run / "frames.jsonl").open()]
 goals = json.loads((run / "goals.json").read_text())
 last = rows[-WINDOW:]
+want = table(goals["routed"])
 results = []
 
 
@@ -70,30 +72,57 @@ def back(*names, keep=2):
 
 
 def hand(k, f, p):
-    f["contacts"].append(dict(bodies=["left_pad", "teal"], normal_N=0.4, distance_m=0.0, xyz=[0, 0, 0]))
+    f["contacts"].append(dict(bodies=["left_pad", "pink"], normal_N=0.4, distance_m=0.0, xyz=[0, 0, 0]))
 
 
 def creep(k, f, p):
     p["green"][:, 0] += 0.0005 * k
 
 
-def short(k, f, p):
-    """The last wire crosses everything, but its end is bunched up 60 mm short."""
-    p["teal"][-5:, :2] = p["teal"][-5, :2]
+def curl(*names):
+    """Loose ends out of place, all crossings as they were: front wires bent aside, side wires bunched up 60 mm short."""
+
+    def edit(k, f, p):
+        for n in names:
+            if n in FRONT:
+                p[n][-2:, 0] -= np.array([0.025, 0.05]) * np.sign(p[n][0, 0])
+            else:
+                p[n][-5:, :2] = p[n][-5, :2]
+
+    return edit
+
+
+def short(name):
+    """A front wire whose end is bunched up in front of the last side wire."""
+
+    def edit(k, f, p):
+        q = p[name]
+        n = int(np.argmax(q[:, 1] > p[SIDE[-1]][:, 1].min() - 0.02))
+        q[n:] = q[n - 1]
+
+    return edit
 
 
 pairs = [(a, b) for a in FRONT for b in SIDE]
 check("finished", 1, 1)
-check("any one crossing reversed", 0, 0.38, [reverse(p) for p in pairs])
+check("any one loose end out of place", 0.99, 0.99, [curl(n) for n in FRONT + SIDE])
+check("three loose ends out of place", 0.97, 0.97, [curl(*c) for c in combinations(FRONT + SIDE, 3)])
+check("all loose ends out of place", 0.9, 0.9, curl(*FRONT, *SIDE))
+check("any one crossing reversed", 0, 0.45, [reverse(p) for p in pairs])
 check("every crossing reversed", 0, 0, reverse(*pairs))
-check("two reversed on one side wire", 0, 0.35, [reverse((a, s), (b, s)) for s in SIDE for a, b in zip(FRONT, FRONT[1:], strict=False)])
-check("plain weave, blue and violet like the others", 0, 0.35, reverse(("blue", "teal"), ("violet", "teal")))
+check("two reversed on one side wire", 0, 0.43, [reverse((a, s), (b, s)) for s in SIDE for a, b in zip(FRONT, FRONT[1:], strict=False)])
+plain = [(a, b) for i, a in enumerate(FRONT) for j, b in enumerate(SIDE) if want[a, b][0][0] != ((i + j) % 2 == 1)]
+check("plain weave", 0, 0.32, reverse(*plain))
+# The best of all orders in which every wire is laid once: the side wires in this order, each front wire after so many of them.
+order, after = ["black", "teal", "pink", "brown"], dict(red=0, orange=3, yellow=0, green=2, blue=3, violet=1)
+once = [(a, b) for a, b in pairs if want[a, b][0][0] != (order.index(b) < after[a])]
+check("no wire folded back, best order", 0, 0.27, reverse(*once))
 check("front wires all on top, no weave", 0, 0, stack(FRONT))
 check("side wires all on top, no weave", 0, 0, stack(SIDE))
-check("last side wire missing", 0, 0.25, back(*SIDE[2:]))
-check("only the first side wire laid", 0, 0.02, back(*SIDE[1:]))
-check("one front wire missing", 0, 0.31, [back(n) for n in FRONT])
-check("one end bunched up short", 0, 0.39, short)
+check("last side wire missing", 0, 0.3, back(*SIDE[3:]))
+check("only the first side wire laid", 0, 0.03, back(*SIDE[1:]))
+check("one front wire missing", 0, 0.4, [back(n) for n in FRONT])
+check("one front wire too short for the last side wire", 0, 0.45, [short(n) for n in FRONT])
 check("a gripper still on a wire", 0, 0, hand)
 check("a wire still moving", 0, 0, creep)
 check("start", 0, 0, frames=rows[:WINDOW])
@@ -101,5 +130,5 @@ step = {}
 for i, f in enumerate(rows):
     step[f["step"]] = i
 marks = [score(iter(rows[max(0, i - WINDOW + 1) : i + 1]), goals)["progress"] for i in step.values()]
-print("after each motion", " ".join(f"{m:.3f}" for m in marks))
+print("at the start and after each motion", " ".join(f"{m:.3f}" for m in marks))
 sys.exit(not all(results))

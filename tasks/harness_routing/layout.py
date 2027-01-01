@@ -1,6 +1,6 @@
 """Shared measurements in metres, table frame.
 
-Six wires come from the front clips and three from the side clips. Names count from the left and from the front.
+Six wires come from the front clips and four from the side clips. Names count from the left and from the front.
 """
 
 from pathlib import Path
@@ -11,33 +11,39 @@ THICK = 0.006
 TOP = THICK
 # Centre and size in plan of the three panels of the form board.
 PANELS = {
-    "board": ((0.0, -0.1075), (0.530, 0.485)),
-    "wing_left": ((-0.3975, -0.0475), (0.265, 0.275)),
-    "wing_right": ((0.3975, -0.0475), (0.265, 0.275)),
+    "board": ((0.0, -0.105), (0.530, 0.510)),
+    "wing_left": ((-0.3975, -0.0175), (0.265, 0.335)),
+    "wing_right": ((0.3975, -0.0175), (0.265, 0.335)),
 }
 RADIUS, STEP = 0.005, 0.015  # 10 mm braided wire, one node every 15 mm
 DENSITY = 0.12  # kg/m, as for a light three-core flex
 COLUMNS = [-0.195, -0.120, -0.045, 0.045, 0.120, 0.195]
-ROWS = [-0.135, -0.060, 0.015]
+ROWS = [-0.135, -0.060, 0.015, 0.090]
 NARROW, BROAD = 0.032, 0.040  # width of the loop in which a front wire and a side wire lie at the start
 FRONT, SIDE = -0.213, 0.281  # clips
-LONG, WIDE = 22, 37  # segments of a front wire and of a side wire
+LONG, WIDE = 23, 37  # segments of a front wire and of a side wire
 CLIP = 0.014
 
 # x where the front wire lies over the side wire. Rows from the front, columns from the left.
-OVER = np.array([[mark == "x" for mark in row] for row in (".x.x.x", "x.x.x.", ".x.xx.")])
+OVER = np.array([[mark == "x" for mark in row] for row in (".x.x.x", "x.x.x.", ".x.xx.", ".x..x.")])
 
 FRONT_WIRES = ["red", "orange", "yellow", "green", "blue", "violet"]
-SIDE_WIRES = ["black", "brown", "teal"]
+SIDE_WIRES = ["black", "brown", "teal", "pink"]
 COLOR = dict(
     red=(196, 32, 30), orange=(236, 120, 20), yellow=(240, 200, 30), green=(40, 140, 60), blue=(30, 80, 190),
     violet=(120, 60, 160), black=(36, 36, 40), brown=(110, 66, 36), teal=(20, 150, 160),
+    pink=(236, 130, 160),
 )
 
 
 def side(r):
     """Side wires come from the left and from the right in turn. -1 is left."""
     return -1 if r % 2 == 0 else 1
+
+
+def loop(r):
+    """A side wire starts in a loop behind its lane, the last one in front of it. -1 is in front."""
+    return -1 if r == len(ROWS) - 1 else 1
 
 
 def chain(path, count, step=STEP):
@@ -77,11 +83,11 @@ def parked(count, back, width):
 def start():
     wires = {}
     for x, name in zip(COLUMNS, FRONT_WIRES, strict=True):
-        u, v = parked(LONG, 0.110, NARROW).T
+        u, v = parked(LONG, 0.1175, NARROW).T
         wires[name] = np.c_[x - np.sign(x) * v, FRONT + u]  # the loops lie on the side of the middle, clear of the arms
     for r, name in enumerate(SIDE_WIRES):
         u, v = parked(WIDE, 0.216, BROAD).T
-        wires[name] = np.c_[side(r) * (SIDE - u), ROWS[r] + v]
+        wires[name] = np.c_[side(r) * (SIDE - u), ROWS[r] + loop(r) * v]
     return {k: np.c_[xy, np.full(len(xy), TOP + RADIUS)] for k, xy in wires.items()}
 
 
