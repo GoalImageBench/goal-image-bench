@@ -14,18 +14,18 @@ Both goals show the same state. Neither picture shows the order of work or that 
 
 | Stone | Size (mm) | Mass (g) | Stands on | Start |
 |---|---|---:|---|---|
-| left base, grey | 115 × 76 × 38 | 651 | table | in place |
-| right base, sand | 115 × 76 × 38 | 651 | table | flat |
-| left neck, brown | 53 × 42 × 45 | 193 | left base | on its side, 78° from its final attitude |
-| right neck, light green | 53 × 42 × 45 | 193 | right base | on its side, 78° |
-| left slab, rust | 141 × 53 × 16 | 258 | left neck | flat, on the right of the table |
-| right slab, blue-green | 141 × 53 × 16 | 258 | right neck | flat, on the left of the table |
-| left counterweight, dark green | 64 × 52 × 46 | 329 | outer end of the left slab | on its side, 75° |
-| right counterweight, black | 64 × 52 × 46 | 329 | outer end of the right slab | on its side, 76° |
-| span, cream | 106 × 37 × 22 | 174 | inner ends of both slabs | flat |
-| cap, red | 45 × 30 × 24 | 53 | span | flat |
+| left base, grey | 117 × 76 × 38 | 652 | table | in place |
+| right base, sand | 117 × 76 × 38 | 652 | table | flat |
+| left neck, brown | 53 × 41 × 45 | 193 | left base | on its side, 78° from its final attitude |
+| right neck, light green | 53 × 41 × 45 | 193 | right base | on its side, 78° |
+| left slab, rust | 141 × 52 × 16 | 259 | left neck | flat, on the right of the table |
+| right slab, blue-green | 141 × 52 × 16 | 259 | right neck | flat, on the left of the table |
+| left counterweight, dark green | 64 × 52 × 46 | 330 | outer end of the left slab | on its side, 75° |
+| right counterweight, black | 64 × 52 × 46 | 330 | outer end of the right slab | on its side, 76° |
+| span, cream | 106 × 37 × 22 | 175 | inner ends of both slabs | flat |
+| cap, red | 44 × 30 × 23 | 53 | span | flat |
 
-`stones.py` builds each stone as a lopsided superellipsoid worn by a few planes. The right base and neck and the left slab and counterweight are mirror images of their partners in shape, with their own colours and veins. Densities are 2.60 to 2.72 g/cm³, and 3.00 for the counterweights. The contact shape is one convex hull with at most 62 vertices, and the visible surface is that hull with its creases rounded. All stones move freely, with a friction coefficient of 0.7. Nothing is glued, pinned or constrained. The bridge is 142 mm tall and 326 mm long.
+`stones.py` builds each stone as a lopsided superellipsoid worn by a few planes. The right base and neck and the left slab and counterweight are mirror images of their partners in shape, with their own colours and veins. Densities are 2.60 to 2.72 g/cm³, and 3.00 for the counterweights. The contact shape is one convex hull with at most 62 vertices, and the visible surface is that hull with its creases rounded. Each stone rests on four corners of its worn flat, so that a stone set a few millimetres off its place stays where it is put. All stones move freely, with a friction coefficient of 0.7. Nothing is glued, pinned or constrained. The bridge is 142 mm tall and 326 mm long.
 
 The top of each neck reaches 19 mm towards the gap and 17 mm away from it. The combined centre of mass of what it carries, measured towards the gap, decides whether the slab stays:
 
@@ -33,7 +33,7 @@ The top of each neck reaches 19 mm towards the gap and 17 mm away from it. The c
 |---|---:|---|
 | slab | 21.0 | tips |
 | slab, counterweight | −3.5 | stays |
-| slab, counterweight, half of the span | 5.7 | stays |
+| slab, counterweight, half of the span | 5.8 | stays |
 | slab, counterweight, half of the span and cap | 8.1 | stays |
 
 The reference solves the arm kinematics offline and sends eleven `move_j` paths. The right hand sets the second base down at its distance from the first. Then each half is built in the same way. The hand on that side turns the neck upright onto the base. The other hand reaches over from the far side, lays the slab on the neck and keeps hold of it while the first hand turns the counterweight upright onto the outer end. Then the slab is let go. With both halves standing, the left hand lays the span across the gap and the right hand adds the cap.
@@ -60,7 +60,7 @@ A joint earns points when all of these hold over the last 15 samples, half a sec
 
 Equivalences: the bridge may stand anywhere on the table and face any way. The order of work and the choice of hand are free. No stone has a symmetry, so none may be turned over, turned round or exchanged. A joint is judged against its own neighbour, so one misplaced stone does not cancel correct joints elsewhere.
 
-The initial scene scores 0 and every stone in it lies still on a flat, with its centre of mass at least 11 mm inside the edge. A slab held by a gripper earns nothing until it is released.
+The initial scene scores 0 and every stone in it lies still on a flat, with its centre of mass at least 10 mm inside the edge. A slab held by a gripper earns nothing until it is released.
 
 ## Checks
 
@@ -70,9 +70,9 @@ The bridge forgives small placement errors. In a test in physics the reference p
 
 | Error of every stone | Runs that stood | Scores |
 |---|---:|---|
-| 2 mm | 5 of 5 | 1.0 |
-| 4 mm | 6 of 6 | 0.94 to 1.0 |
-| 6 mm | 3 of 4 | 0.87 to 1.0, the fourth 0.35 |
+| 2 mm | 4 of 4 | 1.0 |
+| 4 mm | 7 of 7 | 0.90 to 1.0 |
+| 6 mm | 6 of 7 | 0.59 to 0.91, the seventh 0.14 |
 
 Wrong bridges, settled for 4 s in physics from an edited goal layout:
 

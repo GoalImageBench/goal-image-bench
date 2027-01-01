@@ -109,9 +109,15 @@ def hull(name, limit=62):
         if k in SPEC[name]["facets"]:
             n, h = facet(name, k)
             on = np.flatnonzero(h - pts @ n < 1e-6)
-            u, v = basis(n)
-            for t in np.arange(8 if k in ("down", "up") else 6) * 2 * np.pi / (8 if k in ("down", "up") else 6):
-                idx.add(int(on[np.argmax(pts[on] @ (np.cos(t) * u + np.sin(t) * v))]))
+            # Few corners below and more above: with many on both sides the stones creep slowly in the contact solver.
+            q = pts[on] @ np.stack(basis(n), 1)
+            q = (q - (q.max(0) + q.min(0)) / 2) / np.ptp(q, axis=0)
+            count = dict(down=4, up=8).get(k, 4)
+            t = (np.arange(count) + 0.5) * 2 * np.pi / count
+            corners = set(on[(q @ np.stack([np.cos(t), np.sin(t)])).argmax(0)].tolist())
+            idx |= corners
+            # Every other point of the flat drops a little, so that only the corners carry load.
+            pts[[i for i in on if i not in corners]] -= 0.3 * n
     while len(idx) < limit:
         h = ConvexHull(pts[sorted(idx)])
         out = (pts @ h.equations[:, :3].T + h.equations[:, 3]).max(1)
