@@ -1,4 +1,4 @@
-"""Five lacquered and two ivory chopsticks, five upturned tea cups and a bowl. Dimensions in millimetres."""
+"""Eight lacquered and two ivory chopsticks, four upturned tea cups, a bowl and a small cup. Dimensions in millimetres."""
 
 import layout as g
 import numpy as np
@@ -9,12 +9,15 @@ from scipy.spatial.transform import Rotation as R
 
 from gib.sdk import Camera, Scene
 
-LACQUER = [  # red, green, black, turquoise, blue
-    (0.56, 0.035, 0.025),
+LACQUER = [
+    (0.56, 0.035, 0.025),  # lower storey: red, green, black, blue
     (0.03, 0.27, 0.15),
     (0.025, 0.024, 0.03),
-    (0.05, 0.46, 0.50),
     (0.04, 0.16, 0.50),
+    (0.95, 0.52, 0.03),  # upper storey: orange, pink, turquoise, lime
+    (0.92, 0.42, 0.62),
+    (0.05, 0.46, 0.50),
+    (0.48, 0.62, 0.05),
 ]
 GOLD = (0.83, 0.58, 0.22)
 
@@ -79,11 +82,11 @@ def rounded(points, r, n=5):
 
 def placed(label, name):
     """Pose keywords for a body: the start pose, or the recorded rest pose in a goal."""
-    if label in g.REST:
-        v = np.array(g.REST[label][name])
-        return dict(xyz=v[:3] / 1000, xyzw=v[3:])
-    xyz, q = g.opening()[name] if label == "initial" else g.finished(label)[name]
-    return dict(xyz=np.array(xyz) / 1000, xyzw=q.as_quat())
+    if label == "initial":
+        xyz, q = g.opening()[name]
+        return dict(xyz=np.array(xyz) / 1000, xyzw=q.as_quat())
+    v = np.array(g.REST[label][name])
+    return dict(xyz=v[:3] / 1000, xyzw=v[3:])
 
 
 def cups(s, label):
@@ -100,7 +103,7 @@ def cups(s, label):
 
 
 def chopsticks(s, label):
-    for i in range(g.N):
+    for i in range(2 * g.N):
         bar = bevel_bar(-g.L / 2, g.L / 2, g.W, 0.7)
         name = f"stick{i}"
         s.mesh(
@@ -144,8 +147,8 @@ def sake(s, label):
 
 def setup(label: str) -> Scene:
     c = g.CENTER / 1000
-    # The bowl hides crossings, so the first goal shows the weave before the bowl goes on.
-    views = {"woven": Camera((c[0] - 0.04, c[1] - 0.42, 0.50), (c[0], c[1] - 0.012, 0.075), fx=960, fy=960)}
+    # The bowl hides crossings, so the first goal shows both storeys before the bowl goes on.
+    views = {"woven": Camera((c[0] - 0.03, c[1] - 0.285, 0.50), (c[0], c[1] - 0.025, 0.06), fx=960, fy=960)}
     s = Scene(camera=views.get(label))
     cups(s, label)
     chopsticks(s, label)

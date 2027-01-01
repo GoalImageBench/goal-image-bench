@@ -73,10 +73,8 @@ def both(*edits):
     return edit
 
 
-def reverse(i):
+def reverse(a, b):
     """The other chopstick lies on top at one crossing: exchange their heights there."""
-    a, b = f"stick{i}", f"stick{(i + 1) % 5}"
-
     def edit(f, _):
         f["poses"][a][2] -= 0.009
         f["poses"][b][2] += 0.009
@@ -93,6 +91,19 @@ def mirrored(f, i):
         p[3:] = (R.from_quat([x, -y, -z, w]) * R.from_euler("z", 180, degrees=True)).as_quat().tolist()
 
 
+def same_hand(f, i):
+    """The upper ring turns the same way round as the lower one: mirror each of its chopsticks across the lower one."""
+    p = f["poses"]
+    centre = np.mean([p[k][:2] for k in LOWER], axis=0)
+    for k, below in zip(UPPER, LOWER):
+        d = R.from_quat(p[below][3:]).apply([1, 0, 0])[:2]
+        d /= np.linalg.norm(d)
+        axis = R.from_quat(p[k][3:]).apply([1, 0, 0])
+        axis[:2] -= 2 * (axis[:2] @ d) * d
+        p[k][:2] = (p[k][:2] - 2 * ((p[k][:2] - centre) @ d) * d).tolist()
+        p[k][3:] = R.align_vectors([axis], [[1, 0, 0]])[0].as_quat().tolist()
+
+
 def missing(name):
     """The part lies on the table beside the assembly and touches nothing else."""
     def edit(f, i):
@@ -107,31 +118,47 @@ def without(*names):
 
 
 LOAD = ("bowl", "pair0", "pair1", "sake")
+LOWER, UPPER = [f"stick{i}" for i in range(4)], [f"stick{i}" for i in range(4, 8)]
 check("reference", lambda f, i: None, 1, 1)
 check("whole assembly moved 50 mm and turned 57 degrees", carried, 1, 1)
 check("the two ivory chopsticks exchanged", swap("pair0", "pair1"), 1, 1)
 check("two cups of the ring exchanged", swap("cup0", "cup3"), 1, 1)
-check("mirror image of the whole assembly", mirrored, 0, 0.05)
-for i in range(5):
-    check(f"crossing {i} reversed", reverse(i), 0, 0.15)
-check("red and green exchanged", swap("stick0", "stick1"), 0, 0.15)
-check("green and turquoise exchanged", swap("stick1", "stick3"), 0, 0.15)
-check("one crossing carries no load", drop("stick0", "stick1"), 0, 0.15)
-check("one chopstick of the ring missing", missing("stick2"), 0, 0.15)
-check("one chopstick leans on the table", touch("stick0", "world"), 0, 0.15)
-check("one chopstick of the ring still held", touch("left_yam_tip_left", "stick0"), 0, 0.15)
-check("one chopstick reversed, plain end on its cup", turn("stick0", "z", 180), 0, 0.15)
-check("one cup still held", touch("left_yam_tip_left", "cup2"), 0, 0.15)
-check("ring only, nothing on it", without(*LOAD), 0.35, 0.35)
-check("ring and bowl", without(*LOAD[1:]), 0.60, 0.60)
-check("one ivory chopstick and the small cup missing", without("pair1", "sake"), 0.60, 0.70)
-check("small cup missing", missing("sake"), 0.80, 0.80)
-check("small cup still held", touch("right_yam_tip_left", "sake"), 0.80, 0.80)
-check("small cup standing in the bowl", touch("sake", "bowl"), 0.80, 0.80)
-check("ivory chopsticks crossed at 40 degrees", turn("pair0", "z", 40), 0.70, 0.75)
-check("bowl still held", touch("left_yam_tip_left", "bowl"), 0.35, 0.35)
-check("bowl upside down", turn("bowl", "x", 180), 0.35, 0.35)
-check("bowl resting partly on a cup", touch("bowl", "cup0"), 0.35, 0.35)
+check("mirror image of the whole assembly", mirrored, 0, 0.04)
+check("upper storey woven the same way round as the lower one", same_hand, 0.18, 0.18)
+for i in range(4):
+    check(f"lower crossing {i} reversed", reverse(LOWER[i], LOWER[(i + 1) % 4]), 0, 0.07)
+    check(f"upper crossing {i} reversed", reverse(UPPER[i], UPPER[i - 1]), 0.18, 0.21)
+    check(f"upper chopstick {i} under the lower one", reverse(UPPER[i], LOWER[i]), 0, 0.21)
+check("red and green exchanged", swap("stick0", "stick1"), 0, 0.07)
+check("red and black exchanged", swap("stick0", "stick2"), 0, 0.07)
+check("orange and pink exchanged", swap("stick4", "stick5"), 0.18, 0.21)
+check("orange and turquoise exchanged", swap("stick4", "stick6"), 0.18, 0.21)
+check("red and orange exchanged", swap("stick0", "stick4"), 0, 0.07)
+check("upper storey turned by a quarter", both(swap("stick4", "stick5"), swap("stick5", "stick6"), swap("stick6", "stick7")), 0.18, 0.18)
+check("one lower crossing carries no load", drop("stick0", "stick1"), 0, 0.07)
+check("one upper crossing carries no load", drop("stick4", "stick7"), 0.18, 0.21)
+check("one lower chopstick missing", missing("stick2"), 0, 0.07)
+check("one upper chopstick missing", missing("stick6"), 0.18, 0.21)
+check("one lower chopstick leans on the table", touch("stick0", "world"), 0, 0.07)
+check("one upper chopstick leans on the table", touch("stick4", "world"), 0.18, 0.21)
+check("one upper chopstick leans on a cup", touch("stick4", "cup0"), 0.18, 0.21)
+check("one upper chopstick lies on a second lower one", touch("stick4", "stick2"), 0.18, 0.21)
+check("one lower chopstick still held", touch("left_yam_tip_left", "stick0"), 0, 0.07)
+check("one upper chopstick still held", touch("left_yam_tip_left", "stick7"), 0.18, 0.21)
+check("one lower chopstick reversed, plain end on its cup", turn("stick0", "z", 180), 0, 0.07)
+check("one upper chopstick reversed, banded end inside", turn("stick4", "z", 180), 0.18, 0.21)
+check("one cup still held", touch("left_yam_tip_left", "cup2"), 0, 0.07)
+check("lower storey only", without(*UPPER, *LOAD), 0.18, 0.18)
+check("both storeys, nothing on them", without(*LOAD), 0.50, 0.50)
+check("both storeys and bowl", without(*LOAD[1:]), 0.70, 0.70)
+check("one ivory chopstick and the small cup missing", without("pair1", "sake"), 0.75, 0.75)
+check("small cup missing", missing("sake"), 0.85, 0.85)
+check("small cup still held", touch("right_yam_tip_left", "sake"), 0.85, 0.85)
+check("small cup standing in the bowl", touch("sake", "bowl"), 0.85, 0.85)
+check("ivory chopsticks crossed at 40 degrees", turn("pair0", "z", 40), 0.80, 0.80)
+check("bowl still held", touch("left_yam_tip_left", "bowl"), 0.50, 0.50)
+check("bowl upside down", turn("bowl", "x", 180), 0.50, 0.50)
+check("bowl resting partly on the lower storey", touch("bowl", "stick0"), 0.50, 0.50)
 check("everything still moving", lambda f, i: [p.__setitem__(0, p[0] + 2e-4 * i) for p in f["poses"].values()], 0, 0)
 check("start", lambda f, i: f.update(copy.deepcopy(rows[0])), 0, 0)
 sys.exit(bool(bad))

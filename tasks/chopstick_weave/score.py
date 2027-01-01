@@ -1,4 +1,4 @@
-"""Grade the woven ring by who carries whom. The whole assembly may stand anywhere on the table."""
+"""Grade the two woven rings by who carries whom. The whole assembly may stand anywhere on the table."""
 
 from collections import Counter, deque
 
@@ -9,10 +9,11 @@ WINDOW = 15  # samples, half a second
 SHARE = 0.7  # a bearing must be present in this share of the window
 FORCE = 0.01  # N, all contacts of a pair of parts together
 HALF = 112.5  # mm, half the length of a chopstick
-N = 5
+N = 4
 LEVEL = 15.0  # degrees
-WEIGHTS = dict(ends=5, crossings=10, closed=20, bowl=25, pair=20, cup=20)
-RING, CUPS, PAIR = ([f"{k}{i}" for i in range(n)] for k, n in (("stick", N), ("cup", N), ("pair", 2)))
+WEIGHTS = dict(ends=4, lower=4, square=10, upper=4, closed=28, bowl=20, pair=15, cup=15)
+LOWER, UPPER = [f"stick{i}" for i in range(N)], [f"stick{i}" for i in range(N, 2 * N)]
+CUPS, PAIR = [f"cup{i}" for i in range(N)], ["pair0", "pair1"]
 
 
 def turned(pose, v):
@@ -29,12 +30,12 @@ def ends(pose):
     return c - HALF * r, c + HALF * r  # inner tip, banded end
 
 
-def rise(upper, lower):
+def rise(upper, lower, side):
     """How far the axis of one chopstick passes above the other where they cross in plan. None without a
-    crossing, or when the lower one points outwards on the wrong side, as in the mirror image."""
+    crossing, or when the lower one does not point outwards to the given side: 1 left, -1 right of the upper one."""
     (a, b), (c, d) = ends(upper), ends(lower)
     u, v = (b - a)[:2], (d - c)[:2]
-    if u[0] * v[1] - u[1] * v[0] < 1e-6 * np.linalg.norm(u) * np.linalg.norm(v):
+    if side * (u[0] * v[1] - u[1] * v[0]) < 1e-6 * np.linalg.norm(u) * np.linalg.norm(v):
         return None
     s, t = np.linalg.solve(np.column_stack((u, -v)), (c - a)[:2])
     if not (0 <= s <= 1 and 0 <= t <= 1):
@@ -77,48 +78,65 @@ def score(record, goals):
     def stands(cup):
         return tilt(end[cup]) < 3 and abs(end[cup][2]) < 0.003 and free(cup)
 
-    own = {}  # the cup under the banded end of each chopstick of the ring
-    for k in RING:
+    def clear(name, *others):
+        return not any(touches(name, k) for k in others)
+
+    def lies(k, below, side):
+        """Chopstick k rests on another one, with the right one on top and turned the right way."""
+        high = rise(end[k], end[below], side)
+        return bool(high is not None and high > 4 and bears(k, below) and free(k, below))
+
+    own = {}  # the cup under the banded end of each lower chopstick
+    for k in LOWER:
         tip = ends(end[k])[1][:2]
         near = [c for c in CUPS if bears(k, c) and np.linalg.norm(tip - np.array(end[c][:2]) * 1000) < 35]
-        if len(near) == 1 and stands(near[0]) and free(k) and not touches(k, "world"):
+        if len(near) == 1 and stands(near[0]) and free(k) and clear(k, "world"):
             own[k] = near[0]
     shared = Counter(own.values())
     own = {k: c for k, c in own.items() if shared[c] == 1}
-    over = []
-    for i, k in enumerate(RING):
-        below = RING[(i + 1) % N]
-        high = rise(end[k], end[below])
-        over.append(bool(high is not None and high > 4 and bears(k, below) and k in own and free(below)))
-    closed = all(over)
-    marks["ends"] = len(own) / N
-    marks["crossings"] = sum(over) / N
-    marks["closed"] = float(closed)
+    lower = [k in own and lies(k, LOWER[(i + 1) % N], 1) for i, k in enumerate(LOWER)]
+    square = all(lower)
+    # Each upper chopstick rests on its own lower one and on the next upper one, and on nothing else.
+    upper = []
+    for i, k in enumerate(UPPER):
+        others = [x for x in LOWER if x != LOWER[i]] + [UPPER[(i + 2) % N]]
+        upper.append(
+            square and lies(k, LOWER[i], -1) and lies(k, UPPER[i - 1], -1) and clear(k, "world", *CUPS, *PAIR, "sake", *others)
+        )
+    closed = all(upper)
     bowl = (
         closed
         and free("bowl")
         and tilt(end["bowl"]) < LEVEL
-        and sum(bears("bowl", k) for k in RING) >= 2
-        and not any(touches("bowl", k) for k in ("world", *CUPS))
+        and sum(bears("bowl", k) for k in UPPER) >= 2
+        and clear("bowl", "world", *CUPS, *LOWER)
     )
-    marks["bowl"] = float(bowl)
     laid = [
-        bool(bowl)
+        bowl
         and free(k)
         and bears(k, "bowl")
-        and bool(abs(tilt(end[k], (1, 0, 0)) - 90) < LEVEL)
-        and not any(touches(k, x) for x in ("world", *CUPS, *RING))
+        and abs(tilt(end[k], (1, 0, 0)) - 90) < LEVEL
+        and clear(k, "world", *CUPS, *LOWER, *UPPER)
         for k in PAIR
     ]
     a, b = (turned(end[k], [1, 0, 0]) for k in PAIR)
     side_by_side = bool(all(laid) and abs(a @ b) > np.cos(np.radians(20)))
-    marks["pair"] = (sum(laid) + side_by_side) / 3
-    marks["cup"] = float(
+    cup = (
         side_by_side
         and free("sake")
         and tilt(end["sake"]) < LEVEL
         and all(bears("sake", k) for k in PAIR)
-        and not any(touches("sake", x) for x in ("world", "bowl", *CUPS, *RING))
+        and clear("sake", "world", "bowl", *CUPS, *LOWER, *UPPER)
+    )
+    marks = dict(
+        ends=len(own) / N,
+        lower=sum(lower) / N,
+        square=float(square),
+        upper=sum(upper) / N,
+        closed=float(closed),
+        bowl=float(bowl),
+        pair=(sum(laid) + side_by_side) / 3,
+        cup=float(cup),
     )
     total = sum(WEIGHTS[k] * v for k, v in marks.items())
-    return dict(progress=float(total / 100), components=marks, on_cup=sorted(own), over=over, laid=laid)
+    return dict(progress=float(total / 100), components=marks, on_cup=sorted(own))
