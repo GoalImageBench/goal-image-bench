@@ -9,6 +9,7 @@ WINDOW = 15  # samples, half a second
 SHARE = 0.7  # a bearing must be present in this share of the window
 FORCE = 0.01  # N, all contacts of a pair of parts together
 HALF = 112.5  # mm, half the length of a chopstick
+REACH = 8.0  # mm, width of a chopstick. A tip can lie on another one although their axes just miss each other
 N = 4
 LEVEL = 15.0  # degrees
 WEIGHTS = dict(ends=4, lower=4, square=10, upper=4, closed=28, bowl=20, pair=15, cup=15)
@@ -31,14 +32,16 @@ def ends(pose):
 
 
 def rise(upper, lower, side):
-    """How far the axis of one chopstick passes above the other where they cross in plan. None without a
-    crossing, or when the lower one does not point outwards to the given side: 1 left, -1 right of the upper one."""
+    """How far the axis of one chopstick passes above the other where they cross in plan. None when they miss each
+    other by more than a width, or when the lower one does not point outwards to the given side: 1 left, -1 right of
+    the upper one."""
     (a, b), (c, d) = ends(upper), ends(lower)
     u, v = (b - a)[:2], (d - c)[:2]
     if side * (u[0] * v[1] - u[1] * v[0]) < 1e-6 * np.linalg.norm(u) * np.linalg.norm(v):
         return None
     s, t = np.linalg.solve(np.column_stack((u, -v)), (c - a)[:2])
-    if not (0 <= s <= 1 and 0 <= t <= 1):
+    m = REACH / (2 * HALF)
+    if not (-m <= s <= 1 + m and -m <= t <= 1 + m):
         return None
     return (a + s * (b - a))[2] - (c + t * (d - c))[2]
 

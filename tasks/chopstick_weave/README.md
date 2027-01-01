@@ -40,13 +40,13 @@ The score is the sum of the marks divided by 100, taken over the final 15 sample
 
 Single chopsticks earn little, because each of them can be propped up without the ring. Everything above the lower ring counts only while that ring is closed.
 
-A contact counts when it carries at least 0.01 N in 70% of the samples. A part earns nothing while a gripper touches it or while it moves more than 1.5 mm or about 2° in the window.
+Two chopsticks cross when their axes meet in plan or miss each other by no more than 8 mm, the width of a chopstick. So a tip that only just lies on its neighbour counts. A contact counts when it carries at least 0.01 N in 70% of the samples. A part earns nothing while a gripper touches it or while it moves more than 1.5 mm or about 2° in the window.
 
 Equivalences: the assembly may stand anywhere on the table and face any way, because every test uses the parts themselves. The four cups are interchangeable, and so are the two ivory chopsticks. The bowl and the small cup may be turned about their axes. The ivory chopsticks may cross the bowl in any direction. The order of work and the choice of hand are free. The eight colours are not interchangeable.
 
 ## Checks
 
-TODO (`gib verify` numbers: two runs, length, identical records, wrist safety events)
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 118.443 s and 14 motions with identical records, no wrist safety event and no contact between the arms.
 
 In CPU rehearsals of the same physics the reference scored 1.0. Its last motion ended after 117.0 s, without a wrist safety event or a contact between the arms. The score after the 14 motions was 0, 0, 0, 0.01, 0.03, 0.05, 0.18, 0.18, 0.18, 0.19, 0.20, 0.50, 0.85 and 1. Both goal layouts were also started in physics by themselves. They stood for 40 s with less than 0.02 mm of drift, and the final one scored 1.0. The start layout did not move in 40 s after it had settled by 0.26 mm.
 
@@ -59,6 +59,7 @@ With one chopstick taken out of the woven goal, the one that had lain on it drop
 | Outcome | Score |
 |---|---:|
 | Reference, the whole assembly moved 50 mm and turned 57°, two cups or the ivory chopsticks exchanged | 1.00 |
+| One lower chopstick pulled out by 20 mm, with its tip only just on the next one | 1.00 |
 | Small cup missing, still held or standing in the bowl | 0.85 |
 | Ivory chopsticks crossed at 40° | 0.80 |
 | One ivory chopstick and the small cup missing | 0.75 |
@@ -68,7 +69,7 @@ With one chopstick taken out of the woven goal, the one that had lain on it drop
 | One upper chopstick missing, held or reversed | 0.20 |
 | Lower storey only, upper storey turning the same way as the lower one, turned by a quarter or with two colours exchanged | 0.18 |
 | Any one of the four lower crossings reversed or one without load, an upper chopstick under its lower one | 0.07 |
-| One lower chopstick missing, held, reversed or on the table, or its cup held | 0.05–0.06 |
+| One lower chopstick missing, held, reversed, pulled out by 30 mm or on the table, or its cup held | 0.05–0.06 |
 | Two lower colours exchanged, or one of each storey | 0.04–0.05 |
 | Mirror image of the whole assembly | 0.04 |
 | Everything still moving, or start | 0.00 |

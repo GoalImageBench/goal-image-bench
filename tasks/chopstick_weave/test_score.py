@@ -59,6 +59,14 @@ def turn(name, axis, deg):
     return edit
 
 
+def pulled(name, mm):
+    """Slide a chopstick outwards along its axis, so that its inner tip reaches less far over the next one."""
+    def edit(f, i):
+        p = f["poses"][name]
+        p[:3] = (np.array(p[:3]) + R.from_quat(p[3:]).apply([mm / 1000, 0, 0])).tolist()
+    return edit
+
+
 def carried(f, i):
     r = R.from_euler("z", 57, degrees=True)
     for p in f["poses"].values():
@@ -129,6 +137,8 @@ for i in range(4):
     check(f"lower crossing {i} reversed", reverse(LOWER[i], LOWER[(i + 1) % 4]), 0, 0.07)
     check(f"upper crossing {i} reversed", reverse(UPPER[i], UPPER[i - 1]), 0.18, 0.21)
     check(f"upper chopstick {i} under the lower one", reverse(UPPER[i], LOWER[i]), 0, 0.21)
+    check(f"lower chopstick {i} with its tip just on the next one", pulled(LOWER[i], 20), 1, 1)
+    check(f"lower chopstick {i} pulled out too far", pulled(LOWER[i], 30), 0, 0.07)
 check("red and green exchanged", swap("stick0", "stick1"), 0, 0.07)
 check("red and black exchanged", swap("stick0", "stick2"), 0, 0.07)
 check("orange and pink exchanged", swap("stick4", "stick5"), 0.18, 0.21)
