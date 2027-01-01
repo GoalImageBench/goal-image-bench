@@ -93,7 +93,11 @@ Single parts were also dropped beside their places from the finished state, each
 
 ## Review evidence
 
-TODO (selected model run)
+`assets/rollout-final.png` is the last full-resolution frame of the selected Opus-5.6 High x Claude Code run. It scored 0.03 at 828.0 s of the 900 s limit. The model set out the cups and had the four lowest chopsticks on them at 578 s, with three of their four crossings right. The inner end of red lay on the front cup beside green, not over it, so this square never closed. The model took it as closed and went on.
+
+The middle storey did not close either. At 697 s, while the model slid pink in, green dropped off the front cup, and pink ended up on the table. In the top storey violet struck yellow at 766 s. Yellow, violet and grey each came to rest with one end on the table. The bowl, the ivory chopsticks and the small cup stayed where they were.
+
+At the end only black and blue lie on their own cups and over the right neighbour. In its closing message the model says that the task is not finished.
 
 ## Provenance
 
