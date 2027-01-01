@@ -64,7 +64,7 @@ The initial scene scores 0 and every stone in it lies still on a flat, with its 
 
 ## Checks
 
-TODO official numbers from `gib verify`.
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 90.677 s with identical records, no wrist safety event and no contact between the arms. The largest final joint errors were 3.9 mm and 2.3°. After the eleven motions the score was 0.05, 0.10, 0.10, 0.10, 0.30, 0.35, 0.35, 0.35, 0.55, 0.82 and 1. A slab earns nothing while a hand holds it. The goal layout settled by about 2 mm in the first second and stood in a rest test of 40 s.
 
 The bridge forgives small placement errors. In a test in physics the reference put every stone down off its place by a fixed distance, each in its own random direction.
 
@@ -99,7 +99,9 @@ Wrong bridges, settled for 4 s in physics from an edited goal layout:
 
 ## Review evidence
 
-TODO
+`assets/rollout-final.png` is the last full-resolution frame of the selected Opus-5.6 High x Claude Code run. It scored 0.05 at 855.2 s of the 900 s limit. The model set the right base in its place. It put both necks on their bases in the wrong attitude, 77° and 175° from the picture. Each slab tipped off at least once, because the model let go of it before the counterweight was down. Later both slabs balanced alone for a while, moved outward, but the counterweights slid off when they were released.
+
+An earlier run of the same model on the same layout also scored 0.05. In that run two misplaced stones kept creeping in the simulation. The contact corners of the stones were changed after it.
 
 ## Provenance
 
