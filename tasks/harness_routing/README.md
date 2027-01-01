@@ -49,9 +49,7 @@ Laying one family across the other without weaving earns nothing, because then o
 
 ## Checks
 
-TODO official numbers from `gib verify`.
-
-The reference takes 147.8 s. The score is 0 through motion 8 except for 0.03 after motion 5, at most 0.11 through motion 14 and 0.15, 0.28 and 0.33 after motions 15 to 17. Motion 18 completes the weave and motion 19 takes the arms home.
+`gib verify` ran the reference twice in Isaac Sim RTX on Newton 1.9.0. Both runs scored 1.0 over 149.343 s and 19 motions with identical records, no wrist safety event and no contact between the arms. The score is 0 through motion 8 except for 0.03 after motion 5, at most 0.11 through motion 14 and 0.15, 0.28 and 0.33 after motions 15 to 17. Motion 18 completes the weave and motion 19 takes the arms home.
 
 The reference also ran with every grasp point and every drop point shifted by 2 mm in random directions. It scored 1.0 in all 31 runs, each with its own random seed, on two machines.
 
@@ -90,7 +88,9 @@ The wires move by less than 0.3 mm in the first second of the initial state and 
 
 ## Review evidence
 
-TODO
+`assets/rollout-final.png` is the last full-resolution frame of the selected Opus-5.6 High x Claude Code run. It scored 0.36 at 863.3 s of the 900 s limit. The model laid black, brown and teal with all 18 of their crossings right, folding five front wires back on the way. The last side wire, pink, failed. Its end slipped from the gripper near the orange wire and never reached red. The blue wire ends short of it. Yellow and violet pass under pink and their curled ends come back under it, so they cross it twice and would pull free. Only orange and green cross pink as in the picture, which makes 20 of 24.
+
+The model counted 22 of 24 in its closing message, because it took yellow and violet as crossed. With those two counted the score would be 0.39.
 
 ## Provenance
 
