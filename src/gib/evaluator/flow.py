@@ -76,12 +76,20 @@ def run_episode(run, p, entry, *, requests=None, live=None, schema=FORMAT):
 
         save_images(env.spec, run / "obs", keys=("goal",))
         harness = evidence = model = effort = None
+        remote = getattr(live, "ssh_worker", False)
         if live is not None:
             prepare_sandbox(run, env.spec.robot["camera"])
+        if remote:
+            from gib.evaluator.remote import Serial
+            from gib.evaluator.remote import supervise as remote_supervise
+
+            source = Serial(limit)
+        elif live is not None:
             evidence = live.session.start(run, stack)
             harness = evidence.harness
             agent, policy, model, effort = harness.name, None, harness.model, harness.effort
             entry = dict(entry, version_cli=harness.version(), fast=evidence.fast)
+            source = StreamDecisions(limit_ns=limit, evidence=evidence)
         else:
             agent, policy = "scripted", "gib.agents.replay:replay"
             if any(c.get("tool") == "run" for g in requests for c in g["calls"]):
@@ -89,15 +97,19 @@ def run_episode(run, p, entry, *, requests=None, live=None, schema=FORMAT):
             write_json(trace / "input.json", dict(schema=schema, requests=requests))
             if schema == STREAM:
                 write_json(trace / "adapter.json", dict(version=1, harness="replay"))
-        if live or schema == STREAM:
-            source = StreamDecisions(limit_ns=limit, evidence=evidence, frozen=requests)
-        else:
-            source = Decisions(limit_ns=limit, frozen=requests)
+            clock = StreamDecisions if schema == STREAM else Decisions
+            source = clock(limit_ns=limit, frozen=requests)
         driver = Driver(env, source)
-        write_json(run / "entry.json", dict(entry, agent=agent, model=model, effort=effort))
+        if not remote:
+            write_json(run / "entry.json", dict(entry, agent=agent, model=model, effort=effort))
         started = time.monotonic_ns()
         try:
-            result = supervise(run, env, agent, policy, model, effort, stack, harness=harness, driver=driver)
+            if remote:
+                result = remote_supervise(run, env, driver, stack, live, entry)
+            else:
+                result = supervise(
+                    run, env, agent, policy, model, effort, stack, harness=harness, driver=driver
+                )
         except Exception as exc:
             if evidence:
                 try:

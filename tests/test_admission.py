@@ -166,6 +166,58 @@ class Admission(unittest.TestCase):
             ),
         )
 
+    def test_ssh_admits_task_only_and_binds_mode(self):
+        from gib.protocol import CONTRIBUTOR, REMOTE_EVALUATION
+        from gib.registry.evidence import digest
+
+        trace = self.run / "trace"
+        for path in (self.run / "entry.json", trace / "invocation.json"):
+            write_json(path, dict(read(path), **CONTRIBUTOR, tools=["clock"]))
+        events = trace / "adapter-events.jsonl"
+        rows = [
+            dict(kind="start", request_id="one", at_ns=700),
+            dict(kind="end", request_id="one", at_ns=800, calls=[], final=True),
+        ]
+        events.write_text("".join(json.dumps(dict(r, recorded_ns=900)) + "\n" for r in rows))
+        path = trace / "permissions.json"
+        write_json(path, dict(read(path), adapter=dict(version=1, events_sha256=digest(events))))
+        (trace / "session.jsonl").write_text("")
+        write_json(
+            trace / "decisions.json",
+            dict(schema=FORMAT, requests=[dict(request="1", duration_ns=1200, calls=[])]),
+        )
+        write_json(trace / "target_costs.json", dict(online_ns=1200, tools=[]))
+        write_json(
+            self.run / "timing.json",
+            dict(online_ns=1200, reference_ns=1200, extra_ns=0, script_ns=0, script_count=0),
+        )
+        write_json(
+            self.run / "script_audit.json",
+            dict(
+                budget_ns=2 * 10**9,
+                totals_ns=[0] * 3,
+                total_ns=0,
+                calls=[],
+                rounds=[[], [], []],
+                selected_round=0,
+            ),
+        )
+        packet = self.packet()
+        result = packet["evaluation"]
+        self.assertEqual(result["schema"], REMOTE_EVALUATION)
+        self.assertTrue(result["eligible"])
+        self.assertEqual(result["run_type"], "contributor")
+        write_json(self.task.path / "submission.json", packet)
+        self.assertEqual(check_packet(self.task)["task"], self.task.id)
+        for field, value in (("schema", "gib.evaluation.v1"), ("run_type", "official")):
+            changed = dict(result, **{field: value})
+            changed["run_key"] = run_key(changed)
+            with self.assertRaises(ValueError):
+                check_evaluation(self.task, changed)
+        events.write_text("")
+        with self.assertRaisesRegex(ValueError, "SSH contributor evidence"):
+            evaluation(self.run, self.entry)
+
     def test_streaming_receipts_bind_attempts_and_source_log(self):
         from simple_rua.recording import causal
 
@@ -719,6 +771,7 @@ class Admission(unittest.TestCase):
 
         actual = subprocess.run
         launches = []
+        report = dict(valid=True)
 
         def evaluate(argv, **kwargs):
             if argv[0] == "git":
@@ -728,15 +781,21 @@ class Admission(unittest.TestCase):
             self.assertTrue(check)
             self.assertEqual(argv[4:], ["eval", str(task), *session.flags()])
             print(self.run, file=stdout)
-            write_json(self.run / "report.json", dict(valid=True))
+            write_json(self.run / "report.json", report)
 
         with patch("subprocess.run", side_effect=evaluate):
             run_suite(args, output)
             self.assertEqual(read(output / "results.json")[0]["task"], self.task.id)
+            report.update(run_type="contributor")
+            rejected = self.run / "suite-contributor"
+            rejected.mkdir()
+            with self.assertRaisesRegex(ValueError, "Contributor runs"):
+                run_suite(args, rejected)
+            self.assertFalse((rejected / "results.json").exists())
             write_json(release, dict(read(release), platform_sha256="0" * 64))
             with self.assertRaisesRegex(ValueError, "platform_sha256"):
                 run_suite(args, output)
-            self.assertEqual(len(launches), 1)
+            self.assertEqual(len(launches), 2)
 
     def test_renderer_is_mandatory(self):
         packet = self.packet()

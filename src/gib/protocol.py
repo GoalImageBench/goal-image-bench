@@ -3,6 +3,8 @@
 DEPLOYMENT = "gib.deployment.v2"
 SUBMISSION = "gib.submission.v3"
 EVALUATION = "gib.evaluation.v1"
+CONTRIBUTOR = dict(run_type="contributor", execution_mode="ssh", timing_mode="serial")
+REMOTE_EVALUATION = "gib.contributor.v1"
 RELEASE = "gib.release.v2"
 CONTROL_HZ = 250
 CAMERA_HZ = 30

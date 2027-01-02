@@ -32,7 +32,7 @@ def parser():
         ("preview", "Render every label from scene.py"),
         ("check", "Check task package without running task code"),
         ("verify", "Rebuild images, repeat the robot reference and test progress scoring"),
-        ("eval", "Run a model locally using the task clock"),
+        ("eval", "Run a model locally or over SSH"),
         ("replay", "Re-run recorded robot commands"),
         ("rescore", "Apply score.py to a saved record"),
         ("submit", "Select a historical evaluation and verify the current task"),
@@ -55,6 +55,18 @@ def parser():
             p.add_argument("--verification", type=Path)
         if cmd == "eval":
             agents.options(p)
+            mode = p.add_mutually_exclusive_group()
+            mode.add_argument("--remote", metavar="HOST", help="Contributor run on a Linux SSH host")
+            mode.add_argument("--ssh-worker", action="store_true", help=argparse.SUPPRESS)
+            p.add_argument(
+                "--remote-dir", metavar="PATH", help="Linux repository root (default: ~/goal-image-bench)"
+            )
+            p.formatter_class = argparse.RawDescriptionHelpFormatter
+            p.epilog = (
+                "SSH contributor example\n"
+                "  gib eval tasks/my_task --profile astra-high \\\n"
+                "    --remote user@gpu-host --remote-dir /home/user/goal-image-bench"
+            )
     return root
 
 
@@ -77,6 +89,23 @@ def main():
             args.session = agents.resolve(args)
         except ValueError as e:
             root.error(str(e))
+    if args.cmd == "eval":
+        if args.remote_dir and not args.remote:
+            root.error("--remote-dir requires --remote")
+        if args.remote or args.ssh_worker:
+            s = args.session
+            if (s.agent, s.model, s.effort) not in agents.PROFILES.values():
+                root.error("SSH contributor runs require --profile astra-high or opus-high")
+        if args.remote:
+            from gib.agents.remote import evaluate
+
+            return evaluate(args, output("ssh-" + args.session.agent))
+        if args.ssh_worker:
+            if sys.platform != "linux" or sys.stdin.isatty():
+                root.error("Start the Linux worker through gib eval --remote")
+            # Reserve the SSH stdout stream for packets, including during native library startup.
+            args.ssh_output = os.fdopen(os.dup(1), "wb")
+            os.dup2(2, 1)
     os.environ.update(
         NPY_DISABLE_CPU_FEATURES="AVX512F,AVX512CD,AVX512_SKX,AVX512_CLX,AVX512_CNL,AVX512_ICL",
         OPENBLAS_CORETYPE="Haswell",

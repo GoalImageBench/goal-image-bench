@@ -152,7 +152,7 @@ Verification needs a reachable partial score and two full scores. For a puzzle, 
 
 Harder tasks reveal the limits of today’s frontier models. Designing a task that stumps even these models is especially challenging. That’s why we will give priority to tasks where either Astra-6.3 or Opus-5.6 scores below 0.4.
 
-Evaluation runs locally on your GPU and uses your model quota. [Verify your reference](#verify-the-reference) first. Check the [tested versions and supported modes](docs/harness-adapter.md#implemented-linux-modes) and [set up your chosen CLI](#cli-setup-and-other-models) on `PATH`.
+Evaluation uses your model quota. Run the CLI on the GPU host or [connect over SSH](#ssh-contributor-runs). [Verify your reference](#verify-the-reference) first. Check the [tested versions and supported modes](docs/harness-adapter.md#implemented-linux-modes) and [set up your chosen CLI](#cli-setup-and-other-models) on `PATH`.
 
 Model evaluation and replays containing scripts need a working `systemd-run --user` session and Landlock ABI 3 or newer. Install the sandbox once after the full setup, including when upgrading from the old system Python sandbox.
 
@@ -181,6 +181,23 @@ Choose one command below. Set `VERIFY_DIR` to the folder printed by `gib verify`
 Each completed evaluation prints a new folder under `output/`. In `report.json`, look for `"eligible": true` and your score in `progress`. Keep the folder for [submission](#submit-a-pull-request).
 
 Already have a valid run that an older version marked ineligible because of its score? You can reuse it. `gib submit` checks the original evidence against the current requirements.
+
+### SSH contributor runs
+
+You can keep Codex or Claude Code and its login on your Mac or Linux client. Use a trusted Linux GPU host for the committed task, Newton, RTX, script sandbox and evaluation files. Install the full setup there, including the sandbox. Use the same framework revision on both machines. SSH uses your existing host configuration. It does not copy the checkout or your credentials.
+
+From the client checkout, run the following with Python 3.12 and uv. Set `--remote` to your SSH login and `--remote-dir` to the absolute path of the repository on the Linux host. That directory should contain `.venv/bin/python` and `tasks/`. The task and optional `--verification` paths are relative to that directory.
+
+```sh
+PYTHONPATH=src:vendor uv run --no-project --python 3.12 --with mcp==1.30.0 \
+    python -m gib.cli eval tasks/my_task --profile astra-high \
+    --remote user@gpu-host \
+    --remote-dir /home/user/goal-image-bench
+```
+
+Use `--profile opus-high` for Claude Code. The local folder holds the private client trace. Use the **Linux** run ID for `gib submit` on that host. Report the run as an **SSH contributor run** in your PR. It can satisfy task admission. Official scores require a separate maintainer run.
+
+Linux measures each wait from sending the opening or a tool reply until receiving the next command or completion. This includes client startup, SSH transfer and CLI shutdown. Tool calls run serially. Motion and camera costs use the simulator clock, and the usual script audit applies. An interrupted connection invalidates the run.
 
 ### CLI setup and other models
 

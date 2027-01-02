@@ -57,7 +57,7 @@ class Transcript:
         if not isinstance(stamp, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", stamp):
             raise ClaudeError("Missing or invalid Claude result timestamp")
         skew, offset = calibrate()
-        if 2 * abs(offset - self.offset) > skew + self.skew + 2:
+        if not getattr(self.ev, "serial_ssh", False) and 2 * abs(offset - self.offset) > skew + self.skew + 2:
             raise ClaudeError("Claude wall/monotonic clock mapping changed")
         tick = utc_ns(stamp) + self.offset
         # JS Date has millisecond resolution. Intersect that tick with the
@@ -68,6 +68,11 @@ class Transcript:
             if len(matches) != 1 or matches[0] not in self.ev.returned:
                 raise ClaudeError("Missing unique Claude RPC return")
             returned = self.ev.returned[matches[0]]
+        if getattr(self.ev, "serial_ssh", False):
+            # The native envelope confirms receipt. Linux independently measures the serial wait.
+            if observed < returned:
+                raise ClaudeError("Claude result observed before RPC return")
+            return observed
         first = max(tick, returned)
         if first >= tick + 1_000_000 or first > observed:
             raise ClaudeError("Claude result timestamp outside RPC interval")

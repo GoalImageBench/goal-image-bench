@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from gib.protocol import EVALUATION, EVIDENCE, POLICY, RELEASE, SUBMISSION
+from gib.protocol import CONTRIBUTOR, EVALUATION, EVIDENCE, POLICY, RELEASE, REMOTE_EVALUATION, SUBMISSION
 from gib.registry import load, run_id, task_id, write_json
 from gib.registry.branch import digest
 from gib.registry.evidence import ADMISSION, PROTOCOL, RENDERER, read, require_match, run_key
@@ -27,6 +27,11 @@ def check_evaluation(task, result, *, head="HEAD"):
     label = ADMISSION.get((result["agent"], result["model"], result["effort"]))
     if not label:
         raise ValueError("Need Astra-6.3 High x Codex or Opus-5.6 High x Claude Code")
+    remote = result["schema"] == REMOTE_EVALUATION
+    if remote:
+        require_match(result, CONTRIBUTOR)
+    elif any(k in result for k in CONTRIBUTOR):
+        raise ValueError("Contributor runs require a separate evaluation schema")
     value(result)
     # The receipt records eligibility at evaluation time. Apply today's requirements here.
     if type(result["eligible"]) is not bool:
@@ -35,7 +40,7 @@ def check_evaluation(task, result, *, head="HEAD"):
         result,
         dict(
             revision,
-            schema=EVALUATION,
+            schema=REMOTE_EVALUATION if remote else EVALUATION,
             protocol=PROTOCOL,
             simulator="newton",
             renderer=RENDERER,
@@ -155,6 +160,8 @@ def run_suite(args, out):
         with log.open() as stream:
             folder = Path(stream.readline().strip())
         report = read(folder / "report.json")
+        if any(k in report for k in CONTRIBUTOR):
+            raise ValueError("Contributor runs cannot supply release scores")
         results.append(dict(task=slug, name=row["name"], run=str(folder), report=report))
         write_json(out / "results.json", results)
         if not report["valid"]:

@@ -6,8 +6,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 from gib.agents import PROFILES, check_invocation
+from gib.protocol import CONTRIBUTOR, EVALUATION, EVIDENCE, POLICY, REMOTE_EVALUATION, SUBMISSION
 from gib.protocol import DEPLOYMENT as PROTOCOL
-from gib.protocol import EVALUATION, EVIDENCE, POLICY, SUBMISSION
 from gib.validation.scoring import check_reference, value
 
 ADMISSION = {
@@ -104,7 +104,15 @@ def validate_live(run, entry):
     limit = entry["time_limit_s"] * 10**9
     recorded = [r["request"] for r in permission["receipts"] if "request" in r]
     attempts = [g["request"] for g in program["requests"]]
-    if program["schema"] == causal.FORMAT:
+    remote = any(k in meta or k in launch for k in CONTRIBUTOR)
+    if remote:
+        from gib.evaluator.remote import check_serial
+
+        require_match(meta, CONTRIBUTOR)
+        require_match(launch, CONTRIBUTOR)
+        check_serial(run / "trace", program, costs, permission, launch, limit)
+        check_script_trials(run / "trace", audit)
+    elif program["schema"] == causal.FORMAT:
         from simple_rua.agents.evidence import AdapterEvidence
         from simple_rua.recording.stream import certify
 
@@ -149,6 +157,7 @@ def validate_live(run, entry):
         script_budget_ns=budget,
         progress=value(score),
         eligible=valid and label is not None,
+        **(CONTRIBUTOR if remote else {}),
     )
 
 
@@ -168,7 +177,7 @@ def evaluation(run, entry):
     receipt = dict(
         entry,
         **result,
-        schema=EVALUATION,
+        schema=REMOTE_EVALUATION if "run_type" in result else EVALUATION,
         id=run_id(run.name),
         git_commit=meta["git_commit"],
         version_cli=meta["version_cli"],

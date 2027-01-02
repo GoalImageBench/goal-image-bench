@@ -130,7 +130,8 @@ class CodexProbe:
         # CLOCK_MONOTONIC and CLOCK_REALTIME run at the same rate on this host.
         # Reject a stepped wall clock instead of re-mapping committed events.
         drift = abs(batch["mono_ns"] - batch["wall_ns"] - self.offset)
-        if 2 * drift > self.skew + batch["skew_ns"] + 2:
+        # SSH contributor runs only use these events for native identities and ordering.
+        if not getattr(self.ev, "serial_ssh", False) and 2 * drift > self.skew + batch["skew_ns"] + 2:
             raise MissingEvidence("Codex wall/monotonic clock mapping changed")
         for row in batch["records"]:
             kind = row.get("signal")
