@@ -1,0 +1,123 @@
+{
+  "task": "simplified_kiln_shelf",
+  "version": "0.1.0",
+  "station": "franka",
+  "goals": [
+    "kiln_close",
+    "kiln"
+  ],
+  "wrist_protection": {
+    "limit_n": 50.0,
+    "history_ms": 100,
+    "sample_ms": 2,
+    "overload_samples": 10,
+    "settle_ticks": 125,
+    "tolerance_rad": 0.06,
+    "scope": "whole_embodiment",
+    "gripper": "hold_measured"
+  },
+  "task_sha256": "c4c5897f6275cbcd7ee79a7e8a483973011614726f8633358c9d814f3ff39270",
+  "simulator_sha256": "2625d15d4ab7ea4b4be47136627d067181c6627bec2ba526ab91c5823b6997a2",
+  "platform_sha256": "6089b50d971fa2f900288912115d0655ddece3bd68caa86cfc138e68ef020d58",
+  "protocol": "gib.deployment.v2",
+  "simulator": "newton",
+  "renderer": "IsaacSimRTX",
+  "engines": {
+    "newton": "1.9.0",
+    "usd-core": "26.11",
+    "mujoco-core": "4.1.0",
+    "warp-lang": "1.20.1",
+    "renderer": {
+      "isaacsim": "5.0.0.0",
+      "warp-lang": "1.8.1"
+    }
+  },
+  "time_limit_s": 600,
+  "schema": "gib.submission.v3",
+  "reference": [
+    1.0,
+    1.0
+  ],
+  "partial": {
+    "initial": 0.0,
+    "progress": 0.1,
+    "tick": 6450
+  },
+  "evaluation": {
+    "task": "simplified_kiln_shelf",
+    "version": "0.1.0",
+    "station": "franka",
+    "goals": [
+      "kiln_close",
+      "kiln"
+    ],
+    "wrist_protection": {
+      "limit_n": 50.0,
+      "history_ms": 100,
+      "sample_ms": 2,
+      "overload_samples": 10,
+      "settle_ticks": 125,
+      "tolerance_rad": 0.06,
+      "scope": "whole_embodiment",
+      "gripper": "hold_measured"
+    },
+    "task_sha256": "c4c5897f6275cbcd7ee79a7e8a483973011614726f8633358c9d814f3ff39270",
+    "simulator_sha256": "2625d15d4ab7ea4b4be47136627d067181c6627bec2ba526ab91c5823b6997a2",
+    "platform_sha256": "6089b50d971fa2f900288912115d0655ddece3bd68caa86cfc138e68ef020d58",
+    "protocol": "gib.deployment.v2",
+    "simulator": "newton",
+    "renderer": "IsaacSimRTX",
+    "engines": {
+      "newton": "1.9.0",
+      "usd-core": "26.11",
+      "mujoco-core": "4.1.0",
+      "warp-lang": "1.20.1",
+      "renderer": {
+        "isaacsim": "5.0.0.0",
+        "warp-lang": "1.8.1"
+      }
+    },
+    "time_limit_s": 600,
+    "valid": true,
+    "custom_provider": false,
+    "model": "claude-opus-5-6",
+    "agent": "claude",
+    "effort": "high",
+    "label": "Opus-5.6 High x Claude Code",
+    "fast": false,
+    "service_tier": null,
+    "timing": {
+      "online_ns": 553302421955,
+      "reference_ns": 561633717657,
+      "extra_ns": 8331295702,
+      "script_ns": 8967845518,
+      "script_count": 16
+    },
+    "script_budget_ns": 12000000000,
+    "progress": 0.1,
+    "eligible": true,
+    "schema": "gib.evaluation.v1",
+    "id": "270102-005433-simplified_kiln_shelf-eval-claude-06f5e371f562",
+    "git_commit": "677d30c1020c664957facaac94cd2ba9ea1d9e6e",
+    "version_cli": "2.1.358 (Claude Code)",
+    "sha256": {
+      "entry.json": "5bdc76c4bb4e2f28acc45cc6880b926ba53a6e6106f068db20a8113ff8a2a019",
+      "verification.json": "2cab230c7f9a6c00eadec7317ab0e429db2cbfdf03433585fd4490dbfa594b02",
+      "trace/permissions.json": "ff4f5287e2b02074588a80b332fad6c229cc8321e7d7a0ccffa679bd1c0a060f",
+      "trace/invocation.json": "e05f8300bc856416b3f5945d94ff193ac1b75827f2a0f11b8a6153d033c367d5",
+      "trace/decisions.json": "6c427f4808f0b2588d28f63fdd604c130aba418631ad1a2eddc57720a8b1b409",
+      "trace/target_costs.json": "273a556ba94150ec2925af2a58eaf4609a4319872582f8a5f39c1d01b6e18476",
+      "trace/robot_tools.json": "18a581aa0ea4471178bb5924c6a09ff9f0b5d3ecd71d1d2a1b1101d1e3635b21",
+      "trace/interface.json": "394880ca9d5b83030a3792006e44cb327fb419e60bb4bdc651c08b2566dfd6dd",
+      "script_audit.json": "568664d4bd236b8ac62a26806f900981f38fed961c43d118e572ebdb3110a8e9",
+      "timing.json": "3a9f1b5a41310cfafd61294dfc7fc4b2a177aedbaf5ab897d5d80a63624596ec",
+      "frames.jsonl": "def1dd5b526120b8987f2f558039737c9cf966647a69cdedb0b28d779cbc60db",
+      "events.jsonl": "a45c67c72b31a8181448da2a13074abc0828e44d7741483c53d355225e9e1272",
+      "goals.json": "498d5140b302e64c7caaf1f31dfd01deed1e5c67efb3a042cdd5d197256c3950",
+      "score.json": "de3663883ef4743fc8bea9659fe26a258a5bc79d9ba771d37768bedf38623dc1",
+      "video/timeline.jsonl": "ddf843b69f259c8dfc4012301239ed0294afe95cf0b25809e7431cb3758e3c43",
+      "video/scene.mp4": "a7c7a661439596d168abb1c8f0876f89ecd9b96379991499860293b413ff5dcf"
+    },
+    "run_key": "f841c06ac7bf1229769ed66f03ee5f3243fe51ff347e950cece9c4f64bc4bfc1"
+  }
+}
