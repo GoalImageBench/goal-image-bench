@@ -8,6 +8,7 @@ from pathlib import Path
 from gib.agents import PROFILES, check_invocation
 from gib.protocol import CONTRIBUTOR, EVALUATION, EVIDENCE, POLICY, REMOTE_EVALUATION, SUBMISSION
 from gib.protocol import DEPLOYMENT as PROTOCOL
+from gib.registry import DESKTOP_FILES, run_id
 from gib.validation.scoring import check_reference, value
 
 ADMISSION = {
@@ -38,7 +39,12 @@ def platform_id():
         *(Path(m.__file__).parent for m in (simple_rua, simple_rua_envs, yam_arena)),
     ):
         for f in sorted(package.rglob("*")):
-            if f.is_file() and "__pycache__" not in f.parts and "licenses" not in f.parts:
+            if (
+                f.is_file()
+                and f.name not in DESKTOP_FILES
+                and "__pycache__" not in f.parts
+                and "licenses" not in f.parts
+            ):
                 h.update(f.relative_to(package.parent).as_posix().encode() + b"\0" + bytes.fromhex(digest(f)))
     return h.hexdigest()
 
@@ -169,8 +175,6 @@ def run_key(receipt):
 
 
 def evaluation(run, entry):
-    from gib.registry import run_id
-
     meta = read(run / "entry.json")
     check_verify(read(run / "verification.json"), entry)
     result = validate_live(run, entry)

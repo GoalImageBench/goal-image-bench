@@ -1,6 +1,8 @@
 """Retain deterministic control and video evidence separately from host telemetry."""
 
 import json
+from collections import deque
+from io import BytesIO
 from itertools import zip_longest
 
 import av
@@ -109,6 +111,30 @@ def finalize(run, wall_ns):
             for key in ("render", "encode"):
                 counters[f"committed_{key}_ns"] += h[key + "_end_ns"] - h[key + "_start_ns"]
     write_json(run / "performance.json", dict(host_session_ns=wall_ns, **legacy, **counters))
+
+
+def review_frame(run, task):
+    """Decode the selected evaluation's last frame at its recorded presentation time."""
+    from PIL import Image
+
+    video = run / "video"
+    with (video / "timeline.jsonl").open() as timeline:
+        last = deque(timeline, maxlen=1)
+    if not last:
+        raise ValueError("Empty evaluation video timeline")
+    pts_us = json.loads(last[0])["pts_us"]
+    with av.open(str(video / "scene.mp4")) as clip:
+        clip.seek(pts_us)
+        frames = deque(clip.decode(video=0), maxlen=1)
+        if not frames or frames[0].pts * frames[0].time_base * 1_000_000 != pts_us:
+            raise ValueError("Final video frame does not match the evaluation timeline")
+        image = frames[0].to_image()
+    with Image.open(task.picture("initial")) as initial:
+        if image.size != initial.size:
+            raise ValueError("Final video frame must match the initial observation resolution")
+    png = BytesIO()
+    image.save(png, format="PNG")
+    return png.getvalue()
 
 
 def compare_replay(run, out):

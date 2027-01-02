@@ -75,7 +75,7 @@ To rename a task, move its folder and update `task.id` together. Edit `task.name
 
 The complete task folder must be **25 MiB (26,214,400 bytes) or smaller**. CI sums the file sizes under `tasks/<id>/` at the PR head before Git compression. Identical files count once per path. Git history and pack size do not affect the total.
 
-Run `gib check tasks/my_task` locally. This check includes uncommitted files and skips untracked files in `__pycache__/`. Allow space for source code, documentation, assets, the initial image, every goal image, the full-resolution review frame and the generated `submission.json`.
+Run `gib check tasks/my_task` locally. This check includes uncommitted files but skips untracked Python caches and desktop metadata (`.DS_Store`, `Thumbs.db`, `desktop.ini`). Allow space for source code, documentation, assets, the initial image, every goal image, the full-resolution review frame and the generated `submission.json`.
 
 | Path inside the task | Purpose |
 |---|---|
@@ -171,12 +171,12 @@ git add tasks/my_task
 git commit -m "Prepare my_task for evaluation"
 ```
 
-Choose one command below. Set `VERIFY_DIR` to the folder printed by `gib verify` or omit `--verification` to verify in the same command.
+Choose one command below. `gib eval` reuses the newest valid verification in the GPU host's `output/` that matches the task inputs, simulator, platform and evaluation settings. If none matches, it runs both reference trials. Run `gib verify` for a fresh verification or pass `--verification "$VERIFY_DIR"` to require a specific one. A mismatched explicit selection stops the run.
 
 | Model | Command |
 |---|---|
-| **Astra-6.3 High x Codex** | `gib eval tasks/my_task --profile astra-high --verification "$VERIFY_DIR"` |
-| **Opus-5.6 High x Claude Code** | `gib eval tasks/my_task --profile opus-high --verification "$VERIFY_DIR"` |
+| **Astra-6.3 High x Codex** | `gib eval tasks/my_task --profile astra-high` |
+| **Opus-5.6 High x Claude Code** | `gib eval tasks/my_task --profile opus-high` |
 
 Each completed evaluation prints a new folder under `output/`. In `report.json`, look for `"eligible": true` and your score in `progress`. Keep the folder for [submission](#submit-a-pull-request).
 
@@ -217,7 +217,7 @@ For your PR, you only need Codex or Claude Code. The other CLIs are available fo
 
 You can change assets, images, scoring or other task inputs after evaluation. Choose one valid Astra or Opus run for this task. Keep its original commit in your branch history so reviewers can reproduce that revision. Squashing or rebasing away the evaluated commit breaks the link.
 
-Copy the last frame of the selected model video into `assets/rollout-final.png` at its original resolution. This file is review evidence. Keep it out of the scene, reference, scorer and model inputs. Adding this frame does not require another run.
+`gib submit` and `gib pack` automatically save the last frame of the selected model video to `assets/rollout-final.png` at its original resolution. Commit this generated file with the task. Keep it out of the scene, reference, scorer and model inputs. Both `gib check --submission` and CI require it.
 
 Set `EVAL_ID` to the original run folder name under `output/`, including the old task ID if you renamed the task.
 
@@ -229,7 +229,7 @@ git add tasks/my_task
 git commit -m "Submit my_task with its selected evaluation"
 ```
 
-`gib submit` checks the run files against `evaluation.json` and writes the ID to `[submission] evaluation` in `task.toml`. It creates `submission.json` with the selected run key, evaluated commit, model result and current reference scores. If the task changed, the command verifies the new images, scoring and robot solution. Supply `--verification "$VERIFY_DIR"` to reuse a matching verification. Submission never calls a model.
+`gib submit` checks the run files against `evaluation.json` and writes the ID to `[submission] evaluation` in `task.toml`. It creates `submission.json` with the selected run key, evaluated commit, model result and current reference scores. If the task changed, the command reuses a matching verification or verifies the current task. Submission never calls a model.
 
 Push to `origin`, your fork. On GitHub choose **base repository** `GoalImageBench/goal-image-bench`, **base** `task`, and **compare** your task branch in your fork. To use the GitHub CLI, replace `YOUR_LOGIN` and `my_task` with your username and branch name. Use the [PR title and description below](#pr-description).
 
@@ -258,7 +258,7 @@ gib replay tasks/my_task --run "$RUN_DIR"
 
 ## PR description
 
-Open a PR containing only the task folder. Use the title `Add task <task_id>: <brief>`, replacing the placeholders with the exact folder ID and a short description. For example, `Add task simplified_watch_assembly: Fit the gear train, bridge and crown`.
+Open a PR containing only the task folder. We recommend the title `Add task <task_id>: <brief>` with the exact folder ID and a short description. For example, `Add task simplified_watch_assembly: Fit the gear train, bridge and crown`. Other title formats trigger a warning and do not block submission.
 
 Follow the [template](.github/pull_request_template.md) in order.
 

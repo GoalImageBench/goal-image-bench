@@ -11,6 +11,7 @@ from gib.embodiments import OFFICIAL
 
 STATIONS = tuple(OFFICIAL)
 REVIEW_FRAME = "assets/rollout-final.png"
+DESKTOP_FILES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 MAX_TASK_BYTES = 25 * 1024 * 1024
 
 
@@ -125,24 +126,27 @@ class Task:
         return self.path / "images" / (label + ".png")
 
     def _files(self):
+        tracked = None
         for f in self.path.rglob("*"):
             rel = f.relative_to(self.path).as_posix()
             if f.is_symlink():
                 raise ValueError(f"Symlink in task: {rel}")
-            if f.is_file():
-                yield rel, f
+            if not f.is_file():
+                continue
+            if f.name in DESKTOP_FILES or "__pycache__" in rel.split("/")[:-1]:
+                # Keep the exact contents of old Git trees, including tracked metadata.
+                if tracked is None:
+                    from gib.registry.history import git
+
+                    tracked = set()
+                    if any((p / ".git").exists() for p in (self.path, *self.path.parents)):
+                        tracked = set(git(self.path, "ls-files", "-z").decode().split("\0"))
+                if rel not in tracked:
+                    continue
+            yield rel, f
 
     def check_size(self, updates=None):
         sizes = {name: f.stat().st_size for name, f in self._files()}
-        cached = {name for name in sizes if "__pycache__" in name.split("/")[:-1]}
-        if cached:
-            from gib.registry.history import git
-
-            tracked = set()
-            if any((p / ".git").exists() for p in (self.path, *self.path.parents)):
-                tracked = set(git(self.path, "ls-files", "-z").decode().split("\0"))
-            for name in cached - tracked:
-                del sizes[name]
         if updates:
             sizes.update({name: len(data) for name, data in updates.items()})
         check_task_size(sizes)
@@ -162,7 +166,8 @@ class Task:
                 raise ValueError(f"Missing {f}")
             compile((self.path / f).read_bytes(), f, "exec")
         expected = {self.picture(k) for k in self.labels}
-        if set((self.path / "images").iterdir()) != expected:
+        images = {p for p in (self.path / "images").iterdir() if p.name not in DESKTOP_FILES}
+        if images != expected:
             raise ValueError(f"Expected exactly these images: {sorted(f.name for f in expected)}")
         review = self.path / REVIEW_FRAME
         if review.is_file():
@@ -239,16 +244,20 @@ def selected_manifest(task, evaluation):
     return text
 
 
-def select(task, evaluation, *, packet=None):
-    """Check the final package before replacing either file."""
+def select(task, evaluation, *, packet=None, frame=None):
+    """Check the size of the complete submission before writing any files."""
     updates = {}
+    if frame is not None:
+        updates[REVIEW_FRAME] = frame
     if task.evaluation != run_id(evaluation):
         updates["task.toml"] = selected_manifest(task, evaluation).encode()
     if packet is not None:
         updates["submission.json"] = json_text(packet).encode()
     task.check_size(updates)
     for name, data in updates.items():
-        (task.path / name).write_bytes(data)
+        path = task.path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(data)
 
 
 def json_text(row):

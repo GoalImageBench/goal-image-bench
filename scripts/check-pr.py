@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from gib.registry import REVIEW_FRAME, check_task_size, load, task_id
+from gib.registry import check_task_size, load, task_id
 from gib.registry.branch import resolve
 from gib.registry.history import common_base, git
 from gib.registry.release import check_packet
@@ -28,7 +28,7 @@ if "PR_TITLE" in os.environ:
     prefix = f"Add task {folder.name}: "
     title = os.environ["PR_TITLE"]
     if not title.startswith(prefix) or not title[len(prefix) :].strip():
-        raise SystemExit(f"Use the PR title '{prefix}<brief>'.")
+        print(f"::warning::Suggested PR title '{prefix}<brief>'.", file=sys.stderr)
 # Use the submitted Git tree even if the checkout has filtered or omitted files.
 sizes = {}
 for record in git(".", "ls-tree", "-rlz", head, "--", folder).split(b"\0")[:-1]:
@@ -42,8 +42,6 @@ if folder.is_symlink() or any(p.is_symlink() for p in folder.rglob("*")):
     raise SystemExit("No symlinks in task submissions.")
 if not (folder / "README.md").is_file():
     raise SystemExit("Include the task README with scoring notes, tests and asset credits.")
-if not (folder / REVIEW_FRAME).is_file():
-    raise SystemExit(f"Include the selected model's full final frame in {REVIEW_FRAME}.")
 task = load(folder)
 if task.branch and not (folder / "sim/reason.md").is_file():
     raise SystemExit("Explain why the task needs a physics change in sim/reason.md.")

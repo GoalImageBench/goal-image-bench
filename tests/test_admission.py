@@ -133,12 +133,30 @@ class Admission(unittest.TestCase):
         check_evaluation(self.task, receipt)
         select(self.task, receipt["id"])
         self.task = load(self.task.path)
+        self.review_frame(self.task.path)
         return submission(receipt, self.verification, self.entry)
 
     def review_frame(self, folder):
         file = folder / REVIEW_FRAME
-        file.parent.mkdir()
+        file.parent.mkdir(exist_ok=True)
         Image.new("RGB", (960, 720)).save(file)
+
+    def record_video(self):
+        import av
+
+        video = self.run / "video"
+        options = {
+            "movflags": "frag_keyframe+empty_moov+default_base_moof",
+            "video_track_timescale": "1000000",
+        }
+        with av.open(str(video / "scene.mp4"), "w", options=options) as clip:
+            stream = clip.add_stream("libx264", rate=25)
+            stream.width, stream.height = 960, 720
+            stream.options = {"tune": "zerolatency", "bf": "0", "threads": "1"}
+            for color in ("red", "blue"):
+                clip.mux(stream.encode(av.VideoFrame.from_image(Image.new("RGB", (960, 720), color))))
+            clip.mux(stream.encode())
+        (video / "timeline.jsonl").write_text('{"pts_us":0}\n{"pts_us":40000}\n')
 
     def cli(self, *args):
         return subprocess.check_output(
@@ -313,7 +331,6 @@ class Admission(unittest.TestCase):
         cfg = path / "task.toml"
         cfg.write_text(cfg.read_text().replace("unit_case", path.name).replace("Unit case", "Fit a gear"))
         self.task = load(path)
-        self.review_frame(path)
         self.commit()
         self.assertEqual(self.task.digest(), old_digest)
         row = check_packet(self.task)
@@ -341,7 +358,6 @@ class Admission(unittest.TestCase):
 
     def test_task_size_includes_review_files_and_tracked_caches(self):
         folder = self.task.path
-        self.review_frame(folder)
         write_json(folder / "submission.json", self.packet())
         used = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
         with (folder / "README.md").open("wb") as f:
@@ -358,7 +374,6 @@ class Admission(unittest.TestCase):
 
     def test_pr_counts_each_blob_path_in_head_not_history_or_worktree(self):
         folder = self.task.path
-        self.review_frame(folder)
         write_json(folder / "submission.json", self.packet())
         (folder / "README.md").write_text("Test")
         script = Path(__file__).resolve().parents[1] / "scripts/check-pr.py"
@@ -387,6 +402,7 @@ class Admission(unittest.TestCase):
 
         from gib.evaluator.flow import submit
 
+        self.record_video()
         folder = self.task.path
         receipt = evaluation(self.run, self.entry)
         write_json(self.run / "evaluation.json", receipt)
@@ -398,14 +414,16 @@ class Admission(unittest.TestCase):
             used = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
             select(load(folder), "old")
             write_json(packet, {"old": True})
-            before = manifest.read_bytes(), packet.read_bytes()
+            self.review_frame(folder)
+            image = folder / REVIEW_FRAME
+            before = manifest.read_bytes(), packet.read_bytes(), image.read_bytes()
             with (folder / "README.md").open("wb") as f:
                 f.truncate(MAX_TASK_BYTES - used + 1)
                 task = load(folder)
                 entry = identity(task, digest())
                 with self.assertRaisesRegex(ValueError, "26214401 bytes"):
                     submit(args, task, self.run.parent / "pack", entry)
-                self.assertEqual((manifest.read_bytes(), packet.read_bytes()), before)
+                self.assertEqual((manifest.read_bytes(), packet.read_bytes(), image.read_bytes()), before)
                 f.truncate(MAX_TASK_BYTES - used)
             submit(args, task, self.run.parent / "pack", entry)
             self.assertEqual((manifest.read_bytes(), packet.read_bytes()), expected)
@@ -414,7 +432,6 @@ class Admission(unittest.TestCase):
         existing = self.sha
         packet = self.packet()
         (self.task.path / "README.md").write_text("Test")
-        self.review_frame(self.task.path)
         write_json(self.task.path / "submission.json", packet)
         self.commit()
         script = Path(__file__).resolve().parents[1] / "scripts/check-pr.py"
@@ -429,10 +446,22 @@ class Admission(unittest.TestCase):
             )
 
         title = "Add task unit_case: Fit a gear"
-        self.assertEqual(check(self.base, title).returncode, 0)
+        valid = check(self.base, title)
+        self.assertEqual(valid.returncode, 0)
+        self.assertNotIn("::warning::", valid.stderr)
         self.assertIn("already exists", check(existing, title).stderr)
         for bad in ("Add task Unit case: Fit a gear", "Add task other: Fit a gear", "Add task unit_case: "):
-            self.assertIn("PR title", check(self.base, bad).stderr)
+            result = check(self.base, bad)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("::warning::Suggested PR title", result.stderr)
+
+        (self.task.path / REVIEW_FRAME).unlink()
+        self.commit()
+        with self.assertRaisesRegex(ValueError, REVIEW_FRAME):
+            check_packet(self.task)
+        rejected = check(self.base, title)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn(REVIEW_FRAME, rejected.stderr)
 
     def old_submission(self):
         """Create a submitted task on an earlier, real Git tree, then advance the upstream runtime."""
@@ -454,7 +483,6 @@ class Admission(unittest.TestCase):
         write_json(self.run / "verification.json", self.verification)
         self.launch("codex", ASTRA, "high")
         (self.task.path / "README.md").write_text("Example")
-        self.review_frame(self.task.path)
         write_json(self.task.path / "submission.json", self.packet())
         self.commit()
         self.git("checkout", "-q", "--detach", self.base)
@@ -599,12 +627,74 @@ class Admission(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "complete history"):
             freeze(path / "tasks")
 
+    def test_latest_matching_verification_and_explicit_override(self):
+        from gib.evaluator.flow import find_verification
+
+        out = self.run.parent / "next-eval"
+        out.mkdir()
+        paths = []
+        for index, change in enumerate(
+            (
+                {},
+                {"task": "old_name"},
+                {"platform_sha256": "0" * 64},
+                {"task_sha256": "0" * 64},
+                {"simulator_sha256": "0" * 64},
+                {"scores": [{"progress": 1}]},
+                {"partial": {"initial": 0, "progress": 0}},
+            )
+        ):
+            folder = self.run.parent / f"previous-{index}"
+            folder.mkdir()
+            path = folder / "verification.json"
+            write_json(path, dict(self.verification, **change))
+            os.utime(path, (2_000_000_000 + index,) * 2)
+            paths.append(folder)
+        self.assertEqual(find_verification(out, self.entry, None)["task"], "old_name")
+        self.assertEqual(find_verification(out, self.entry, paths[0]), self.verification)
+        with self.assertRaisesRegex(ValueError, "platform_sha256"):
+            find_verification(out, self.entry, paths[2])
+        self.assertIsNone(find_verification(out, dict(self.entry, time_limit_s=500), None))
+
+    def test_eval_reuses_verification_but_verify_always_runs(self):
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from gib.evaluator import flow
+
+        prepared = SimpleNamespace(digest=self.task.digest())
+        for cmd, cached, expected in (("eval", False, 1), ("eval", True, 0), ("verify", True, 1)):
+            out = self.run.parent / f"{cmd}-{cached}"
+            out.mkdir()
+            args = SimpleNamespace(cmd=cmd, git_commit=self.sha, verification=None)
+            if not cached:
+                write_json(self.run / "verification.json", dict(self.verification, time_limit_s=40))
+            else:
+                write_json(self.run / "verification.json", self.verification)
+            with (
+                self.subTest(cmd=cmd, cached=cached),
+                patch.object(flow, "prepare", return_value=nullcontext(prepared)),
+                patch.object(flow, "verify") as verify,
+                patch.object(flow, "run_episode", side_effect=RuntimeError("model boundary")) as live,
+            ):
+                if cmd == "eval":
+                    with self.assertRaisesRegex(RuntimeError, "model boundary"):
+                        flow.dispatch(args, self.task, out, digest())
+                    if cached:
+                        self.assertEqual(read(out / "verification.json"), self.verification)
+                else:
+                    flow.dispatch(args, self.task, out, digest())
+                    live.assert_not_called()
+                self.assertEqual(verify.call_count, expected)
+
     def test_pack_renamed_task_reuses_verification(self):
         from types import SimpleNamespace
         from unittest.mock import patch
 
         from gib.evaluator.flow import submit
 
+        self.record_video()
         receipt = evaluation(self.run, self.entry)
         write_json(self.run / "evaluation.json", receipt)
         path = self.task.path.rename(self.root / "gear_train")
@@ -732,6 +822,7 @@ class Admission(unittest.TestCase):
         from gib.evaluator.flow import dispatch
         from gib.registry.release import run_suite
 
+        self.record_video()
         task = self.task.path
         (task / "score.py").write_text(
             "def score(record,goals): return dict(progress=record.last['progress'])"
@@ -762,6 +853,9 @@ class Admission(unittest.TestCase):
         self.assertEqual(receipt["id"], self.run.name)
         self.assertEqual(receipt["run_key"], run_key(receipt))
         self.cli("pack", task, "--run", self.run)
+        with Image.open(task / REVIEW_FRAME) as frame:
+            self.assertEqual(frame.size, (960, 720))
+            self.assertGreater(frame.getpixel((0, 0))[2], 245)
         self.cli("check", task, "--submission")
         release = Path(self.cli("freeze", "--root", self.root).strip().splitlines()[-1])
         session = Session("claude", OPUS, "high", False)
@@ -849,6 +943,7 @@ class Admission(unittest.TestCase):
 
     def test_historical_opus_and_pr_on_base(self):
         """The static job runs base code, with only tasks restored from the head."""
+        self.record_video()
         self.launch("claude", OPUS, "high")
         folder = self.task.path
         evaluated = self.sha
@@ -872,6 +967,8 @@ class Admission(unittest.TestCase):
         entry = identity(current, digest())
         write_json(verify / "verification.json", dict(self.verification, **entry))
         self.cli("submit", folder, "--eval", self.run.name, "--verification", verify)
+        with Image.open(folder / REVIEW_FRAME) as frame:
+            self.assertGreater(frame.getpixel((0, 0))[2], 245)
         current = load(folder)
         self.assertEqual(current.evaluation, self.run.name)
         self.assertEqual(current.digest(), entry["task_sha256"])
@@ -896,6 +993,9 @@ class Admission(unittest.TestCase):
         from gib.cli import main
 
         (self.root.parent / "notes.txt").write_text("other work")
+        for name in (".DS_Store", "images/.DS_Store", "images/Thumbs.db", "desktop.ini"):
+            (self.task.path / name).write_bytes(b"metadata")
+        self.assertEqual(self.task.check(), self.entry["task_sha256"])
         self.assertEqual(snapshot(self.task), self.sha)
         for name in ("score.py", "scene.py", "images/final.png", "asset.bin", "sim/extra.dat"):
             path = self.task.path / name

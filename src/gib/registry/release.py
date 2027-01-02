@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from gib.protocol import CONTRIBUTOR, EVALUATION, EVIDENCE, POLICY, RELEASE, REMOTE_EVALUATION, SUBMISSION
-from gib.registry import load, run_id, task_id, write_json
+from gib.registry import REVIEW_FRAME, load, run_id, task_id, write_json
 from gib.registry.branch import digest
 from gib.registry.evidence import ADMISSION, PROTOCOL, RENDERER, read, require_match, run_key
 from gib.registry.history import committed, evaluation_commit, verified_base
@@ -70,6 +70,8 @@ def check_evaluation(task, result, *, head="HEAD"):
 
 
 def check_packet(task, *, head="HEAD", upstream=None):
+    if not (task.path / REVIEW_FRAME).is_file():
+        raise ValueError(f"Missing {REVIEW_FRAME}. Run gib submit and commit the generated frame.")
     task_hash = task.check()
     row = read(task.path / "submission.json")
     base = digest()

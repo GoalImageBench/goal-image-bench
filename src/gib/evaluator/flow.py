@@ -2,6 +2,7 @@
 
 import math
 import shutil
+import sys
 import time
 from contextlib import ExitStack
 
@@ -176,7 +177,27 @@ def rescore(task, run, out):
     return invoke(task, "score", out)
 
 
+def find_verification(out, entry, selected):
+    """An explicit choice is binding. Otherwise use the newest valid local match."""
+    if selected is not None:
+        report = read(selected / "verification.json")
+        check_verify(report, entry)
+        return report
+
+    paths = (path for path in out.parent.glob("*/verification.json") if path.parent != out)
+    for path in sorted(paths, key=lambda p: p.stat().st_mtime_ns, reverse=True):
+        try:
+            report = read(path)
+            check_verify(report, entry)
+        except (KeyError, TypeError, ValueError):
+            continue
+        print(f"Reusing verification from {path.parent}", file=sys.stderr)
+        return report
+    return None
+
+
 def submit(args, task, out, entry):
+    from gib.evaluator.ledger import review_frame
     from gib.registry.release import check_evaluation
 
     if args.cmd == "pack":
@@ -199,9 +220,8 @@ def submit(args, task, out, entry):
     same_inputs = inputs(historical) == inputs(entry)
     if same_inputs and rescore(task, run, out) != read(run / "score.json"):
         raise ValueError("Score changed on identical input")
-    if args.verification or same_inputs:
-        report = read((args.verification or run) / "verification.json")
-    else:
+    report = find_verification(out, entry, args.verification or (run if same_inputs else None))
+    if report is None:
         with prepare(task, out, verify=True) as p:
             if entry["task_sha256"] != p.digest:
                 raise ValueError("Task changed before verification")
@@ -209,7 +229,7 @@ def submit(args, task, out, entry):
     packet = submission(receipt, report, entry)
     if task.digest() != entry["task_sha256"]:
         raise ValueError("Task changed before submission")
-    select(task, receipt["id"], packet=packet)
+    select(task, receipt["id"], packet=packet, frame=review_frame(run, task))
     print(task.path / "submission.json")
 
 
@@ -219,15 +239,14 @@ def dispatch(args, task, out, sim_id):
         submit(args, task, out, entry)
         return
     if args.cmd in ("verify", "eval"):
+        report = find_verification(out, entry, args.verification) if args.cmd == "eval" else None
         with prepare(task, out, verify=True) as p:
             if entry["task_sha256"] != p.digest:
                 raise ValueError("Task changed before verification")
             if args.cmd == "verify":
                 verify(out, p, entry)
                 return
-            if args.verification:
-                report = read(args.verification / "verification.json")
-                check_verify(report, entry)
+            if report is not None:
                 write_json(out / "verification.json", report)
             else:
                 verify(out, p, entry)
