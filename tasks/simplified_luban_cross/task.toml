@@ -7,3 +7,6 @@ time_limit_s = 600
 
 [images]
 goals = ["assembled", "joint"]
+
+[submission]
+evaluation = "270102-160319-simplified_luban_cross-eval-codex-2768b5b05b08"
