@@ -1,0 +1,12 @@
+[task]
+id = "craft_desk"
+name = "Arrange scissors, tape and a drink on a craft desk"
+version = "1.0.0"
+station = "franka"
+time_limit_s = 900
+
+[images]
+goals = ["goal"]
+
+[submission]
+evaluation = "261230-181319-craft_desk-eval-codex-3f30e6083016"
