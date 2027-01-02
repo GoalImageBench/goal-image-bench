@@ -22,6 +22,14 @@ Please open one PR per task and keep its files together in one folder under `tas
 3. Follow the [author guide](docs/authoring.md) to build your task. The [checklist below](#checklist-before-submission) shows what we’ll look for in review.
 4. When you’re ready to [submit](#submit-a-pull-request), push the branch to your fork and set the PR base to **`GoalImageBench/goal-image-bench:task`**. CI checks your ID against that branch. You can submit without fetching the task collection.
 
+## Choose your setup
+
+You can [create a task and check its files](#lightweight-setup) without a GPU. For rendering and model evaluation, choose the setup that fits your hardware and model access.
+
+1. **One Linux machine with an NVIDIA RTX GPU (recommended).** Run all programs on the same Linux machine, including your model CLI (Codex or Claude Code), `gib`, Newton, Isaac Sim and the script sandbox. Follow the [Linux setup](README.md#get-started) and [model evaluation instructions](#model-evaluation).
+2. **One Windows 11 PC with an NVIDIA RTX GPU and WSL2.** Run Isaac Sim on Windows and keep `gib`, Newton, the script sandbox and the model CLI in WSL2. This [community setup](#windows-11-with-wsl2) requires a custom bridge.
+3. **A Linux GPU server and a separate client.** If you can’t run Codex or Claude Code on the server, keep the CLI and its login on your Mac or Linux client. Start [`gib eval --remote` over SSH](#ssh-contributor-runs) from the client. The Linux server runs Newton, Isaac Sim and the script sandbox. Run `gib submit` on the server.
+
 ## Checklist before submission
 
 As you build your task, save a few notes about what you tried and what you saw. They’ll come in handy when you fill out the [PR template](.github/pull_request_template.md). Please complete all 15 items with a short reason or measurement for each. You can point to the images and scores in your [PR description](#pr-description).
@@ -125,6 +133,14 @@ The Isaac Sim 5.0 Linux wheels require glibc 2.35 or newer. On an older host, us
 Review the NVIDIA Omniverse license before running the renderer. If you accept its terms, set `OMNI_KIT_ACCEPT_EULA=YES` in your shell for headless execution. Run `gib doctor` to check package versions and `gib preview` to test rendering on your GPU. The first preview can take several minutes while RTX compiles shaders. You can follow startup in `renderer/kit.log` inside the output directory.
 
 Regenerate images and verification evidence from older renderers before submitting. Compare the new PNGs before using `--save --replace`.
+
+### Windows 11 with WSL2
+
+In [PR #29](https://github.com/GoalImageBench/goal-image-bench/pull/29) and [PR #30](https://github.com/GoalImageBench/goal-image-bench/pull/30), @haideraltahan reported running Isaac Sim 5.0.0.0 on Windows 11 with Direct3D 12 and an RTX 3090. They ran `gib`, Newton and Claude Code in WSL2 on the same PC.
+
+The author set `GIB_ISAAC_PYTHON` in WSL2 to an executable bridge that launched the stock [Isaac Sim worker](src/gib/stations/isaac.py) on Windows and relayed its socket traffic. Neither PR includes the bridge. You’ll need to provide one because the [renderer launcher](src/gib/stations/rtx.py) passes a Linux socket file descriptor that Windows Python cannot use directly.
+
+Before spending model quota, run `gib doctor` and `gib preview tasks/my_task` in WSL2 to check the renderer. After [installing the script sandbox](#model-evaluation), run `gib doctor --agent` there as well.
 
 ## Develop your task
 
