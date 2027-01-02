@@ -1,0 +1,123 @@
+{
+  "task": "kinetic_mobile",
+  "version": "0.1.0",
+  "station": "dual_yam",
+  "goals": [
+    "mobile_close",
+    "mobile"
+  ],
+  "wrist_protection": {
+    "limit_n": 50.0,
+    "history_ms": 100,
+    "sample_ms": 2,
+    "overload_samples": 10,
+    "settle_ticks": 125,
+    "tolerance_rad": 0.06,
+    "scope": "whole_embodiment",
+    "gripper": "hold_measured"
+  },
+  "task_sha256": "057ed97dbc676cdc52fb138b5f3e36e071b2ebf6c284556b4528b1ae177fd243",
+  "simulator_sha256": "2625d15d4ab7ea4b4be47136627d067181c6627bec2ba526ab91c5823b6997a2",
+  "platform_sha256": "6089b50d971fa2f900288912115d0655ddece3bd68caa86cfc138e68ef020d58",
+  "protocol": "gib.deployment.v2",
+  "simulator": "newton",
+  "renderer": "IsaacSimRTX",
+  "engines": {
+    "newton": "1.9.0",
+    "usd-core": "26.11",
+    "mujoco-core": "4.1.0",
+    "warp-lang": "1.20.1",
+    "renderer": {
+      "isaacsim": "5.0.0.0",
+      "warp-lang": "1.8.1"
+    }
+  },
+  "time_limit_s": 600,
+  "schema": "gib.submission.v3",
+  "reference": [
+    1.0,
+    1.0
+  ],
+  "partial": {
+    "initial": 0.0,
+    "progress": 0.03,
+    "tick": 5316
+  },
+  "evaluation": {
+    "task": "kinetic_mobile",
+    "version": "0.1.0",
+    "station": "dual_yam",
+    "goals": [
+      "mobile_close",
+      "mobile"
+    ],
+    "wrist_protection": {
+      "limit_n": 50.0,
+      "history_ms": 100,
+      "sample_ms": 2,
+      "overload_samples": 10,
+      "settle_ticks": 125,
+      "tolerance_rad": 0.06,
+      "scope": "whole_embodiment",
+      "gripper": "hold_measured"
+    },
+    "task_sha256": "057ed97dbc676cdc52fb138b5f3e36e071b2ebf6c284556b4528b1ae177fd243",
+    "simulator_sha256": "2625d15d4ab7ea4b4be47136627d067181c6627bec2ba526ab91c5823b6997a2",
+    "platform_sha256": "6089b50d971fa2f900288912115d0655ddece3bd68caa86cfc138e68ef020d58",
+    "protocol": "gib.deployment.v2",
+    "simulator": "newton",
+    "renderer": "IsaacSimRTX",
+    "engines": {
+      "newton": "1.9.0",
+      "usd-core": "26.11",
+      "mujoco-core": "4.1.0",
+      "warp-lang": "1.20.1",
+      "renderer": {
+        "isaacsim": "5.0.0.0",
+        "warp-lang": "1.8.1"
+      }
+    },
+    "time_limit_s": 600,
+    "valid": true,
+    "custom_provider": false,
+    "model": "claude-opus-5-6",
+    "agent": "claude",
+    "effort": "high",
+    "label": "Opus-5.6 High x Claude Code",
+    "fast": false,
+    "service_tier": null,
+    "timing": {
+      "online_ns": 583135494461,
+      "reference_ns": 592686871356,
+      "extra_ns": 9551376895,
+      "script_ns": 11011415081,
+      "script_count": 23
+    },
+    "script_budget_ns": 12000000000,
+    "progress": 0.09671,
+    "eligible": true,
+    "schema": "gib.evaluation.v1",
+    "id": "270101-225106-kinetic_mobile-eval-claude-59639b69b0be",
+    "git_commit": "471a0de2808ec9f822b0219cf1caf434fe0b5376",
+    "version_cli": "2.1.358 (Claude Code)",
+    "sha256": {
+      "entry.json": "3a229d72a13184d81e8c53db8fb2548ddfa3b0a75fd048b0a081a41b707ecdac",
+      "verification.json": "0d87c6710e4b17149bce7ee694620d0f13fe9e9d6e953f69f807b7a16d8fbc4d",
+      "trace/permissions.json": "43d70eebc4c4bdee82ded8dce733abf5d242fe8401657b8844e9e620b38bed05",
+      "trace/invocation.json": "90fdf4e0a243bc40fcfc2b48b39bab8bc7640df84aeb634fdb2765421241fe39",
+      "trace/decisions.json": "c180b4a04f5ac2f6259bf9189fb0471a3d5ced0e20728947d8f26187eaa2d259",
+      "trace/target_costs.json": "8864e4823468f6495fce57f63b08ff0b8b867045f581dfd814ec35af9fb48cf8",
+      "trace/robot_tools.json": "ca7c3f9730c4c131230721408b29768f0f215ad7252eba2a0cb13897f875317b",
+      "trace/interface.json": "a02c1a7d78601104cba2413a2d0a5e324a5f1d024393a74b9a493b85abf82b81",
+      "script_audit.json": "d4c7ba8b0c9ab7345d711c21e62caf7b2596ffbd1e17b48c376534461fc2a8a5",
+      "timing.json": "33ce20fa8193bac469a234ffb4e630b4ef82da52ab6e9c6ea72b4aff0ed7f048",
+      "frames.jsonl": "0d16e9eba66bc876fa38123b6328d4339ad0e0edb88c29c7c210e9c29fade347",
+      "events.jsonl": "4e32a483311f12a3be375c6cce7e459485231a99c9f1626f276c9061996ed45b",
+      "goals.json": "064ae0748b19c3fef3363b824be4c5dba114b435a44489eba810f473f068e2b7",
+      "score.json": "45fbeae564c48cdbbda7c6985dd44aea81631f0b9f2f8c508cf4da3243008cfe",
+      "video/timeline.jsonl": "edcfa741880625e358b432655d049d0b9288ac6cc7e9fdd83a6124a80f7658c7",
+      "video/scene.mp4": "a089532434812d253e9d21f3c2e35dae5651780a39364bf3299c0e2a02b246ad"
+    },
+    "run_key": "0385f8ae40e7d0e401c9efa2daa0039b012f6813d31fbd234d54430658556cac"
+  }
+}
