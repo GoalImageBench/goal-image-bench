@@ -1,0 +1,12 @@
+[task]
+id = "chopstick_weave"
+name = "Weave chopsticks in three storeys to carry a bowl and a cup"
+version = "0.1.0"
+station = "dual_yam"
+time_limit_s = 900
+
+[images]
+goals = ["woven", "served"]
+
+[submission]
+evaluation = "270101-073906-chopstick_weave-eval-claude-f1876d0492f6"
