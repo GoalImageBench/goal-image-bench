@@ -1,0 +1,12 @@
+[task]
+id = "bedside_table"
+name = "Park two toy cars on the bedside table"
+version = "1.0.0"
+station = "franka"
+time_limit_s = 900
+
+[images]
+goals = ["goal"]
+
+[submission]
+evaluation = "261230-040434-bedside_table-eval-codex-986881b3d120"
