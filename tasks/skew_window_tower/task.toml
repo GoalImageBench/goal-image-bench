@@ -1,0 +1,9 @@
+[task]
+id = "skew_window_tower"
+name = "Build a wooden window tower with a diagonal roof"
+version = "0.1.0"
+station = "franka"
+time_limit_s = 900
+
+[images]
+goals = ["tower", "rear"]
