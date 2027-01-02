@@ -37,7 +37,7 @@ class IsaacTest(unittest.TestCase):
                 world.place(q, layouts["initial"])
                 rgb, wrist = sensor.capture(robot["camera"], settle=True)
                 self.assertEqual(rgb.shape, (720, 960, 3))
-                self.assertEqual(wrist.shape, (1080, 1920, 3))
+                self.assertEqual(wrist.shape, (720, 1280, 3))
                 r, g, b = wrist.astype(float).transpose(2, 0, 1)
                 y, x = np.where((g > 2 * r) & (g > 2 * b) & (g > 60))
                 c, rotation = solver.wrist_camera_pose(q[:7])

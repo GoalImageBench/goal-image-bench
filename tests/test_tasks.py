@@ -183,8 +183,9 @@ class Contract(unittest.TestCase):
         camera = wrist()
         lens = camera.lens
         np.testing.assert_allclose(camera.pos, [0.0465, 0, 0.036])
-        self.assertEqual((lens.width, lens.height), (1920, 1080))
+        self.assertEqual((lens.width, lens.height), (1280, 720))
         centre = np.array([lens.width, lens.height]) / 2
+        np.testing.assert_allclose([lens.cx, lens.cy], centre)
         focal = np.array([lens.fx, lens.fy])
         np.testing.assert_allclose(np.rad2deg(2 * np.arctan(centre / focal)), [69, 42])
         axes = Rotation.from_quat(camera.rot_xyzw).as_matrix() * [1, -1, -1]
@@ -195,10 +196,10 @@ class Contract(unittest.TestCase):
             return v[..., :2] / v[..., 2:] * focal + [lens.cx, lens.cy]
 
         tcp = project(np.array([0, 0, 0.1034]))
-        np.testing.assert_allclose(tcp, [960, 604], atol=0.5)
-        # At full opening the outer edges of both pads extend 31 px beyond the frame.
+        np.testing.assert_allclose(tcp, [640, 403], atol=0.5)
+        # At full opening the outer edges of both pads extend 21 px beyond the frame.
         bodies = json.loads((ASSETS / "scene.json").read_text())["bodies"]
-        for gap, right_pad in ((0, [767, 961]), (0.04, [371, 657]), (0.08, [-31, 354])):
+        for gap, right_pad in ((0, [512, 641]), (0.04, [247, 438]), (0.08, [-21, 236])):
             q = dict(panda_finger_joint1=gap / 2, panda_finger_joint2=gap / 2)
             links = forward_kinematics(ASSETS / "panda.urdf", q, root="panda_hand")
             bounds = []

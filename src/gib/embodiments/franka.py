@@ -19,12 +19,14 @@ def wrist():
     c, s = np.cos(tilt), np.sin(tilt)
     axes = [[0, c, s], [1, 0, 0], [0, s, -c]]
     # Nominal D415 RGB field of view, without lens distortion.
-    fx, fy = [960, 540] / np.tan(np.deg2rad([69, 42]) / 2)
+    width, height = 1280, 720
+    cx, cy = width / 2, height / 2
+    fx, fy = [cx, cy] / np.tan(np.deg2rad([69, 42]) / 2)
     return Camera(
         (0.0465, 0.0, 0.036),
         tuple(Rotation.from_matrix(axes).as_quat()),
         "opengl",
-        Lens(fx, fy, 960, 540, 1920, 1080),
+        Lens(fx, fy, cx, cy, width, height),
     )
 
 
