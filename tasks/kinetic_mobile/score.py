@@ -41,19 +41,20 @@ YOKE_REACH_MM = (8.0, 16.0, 6.0)  # contact box around each balance-rest pad's t
 
 # Points breakdown (sums to 100)
 SEAT_POINTS = {
-    "bar_top": 8.0,
-    "bar_left": 10.0,
-    "bar_right": 10.0,
-    "crescent_ceramic": 10.0,
-    "orb_brass": 10.0,
-    "ring_slate": 10.0,
-    "prism_ivory": 10.0,
-    "drop_copper": 10.0,
+    "bar_top": 3.0,
+    "bar_left": 4.0,
+    "bar_right": 4.0,
+    "crescent_ceramic": 4.0,
+    "orb_brass": 4.0,
+    "ring_slate": 4.0,
+    "prism_ivory": 4.0,
+    "drop_copper": 4.0,
 }
+# bar_top's share belongs to the finished mobile: every piece hung, and the whole tree floating level and free.
 LEVEL_POINTS = {
-    "bar_left": 7.0,
-    "bar_right": 8.0,
-    "bar_top": 7.0,
+    "bar_left": 9.0,
+    "bar_right": 12.0,
+    "bar_top": 48.0,
 }
 LEVEL_CHILDREN = {
     "bar_left": ("crescent_ceramic", "orb_brass"),
@@ -193,16 +194,15 @@ def score(record, goals):
         share, seat_errors[name] = _seat_fit(end, goal, name, parent)
         seat_marks[name] = share if ok else 0.0
 
-    # Level equilibrium bonuses: earned only when the beam and all its required children are validly seated
+    # Level equilibrium: earned only once every piece below the beam hangs from it, then scaled by how many of
+    # them sit where the picture shows, so a balanced but rearranged mobile earns proportionally less.
     tilts = {}
     for bname in ("bar_left", "bar_right", "bar_top"):
         tilt = _beam_tilt_deg(end[bname])
         tilts[bname] = round(tilt, 2)
-        kids_ok = carried[bname] and all(seat_marks[k] > 0.0 for k in LEVEL_CHILDREN[bname])
-        if kids_ok and not (bname == "bar_top" and on_yoke):
-            # Scale level credit by minimum child seating quality so a mis-notched lucky balance can't cheat
-            min_seat = min(seat_marks[bname], *(seat_marks[k] for k in LEVEL_CHILDREN[bname]))
-            level_marks[bname] = _ramp(tilt, LEVEL_FULL, LEVEL_ZERO) * min_seat
+        family = (bname, *LEVEL_CHILDREN[bname])
+        if all(carried[k] for k in family) and not (bname == "bar_top" and on_yoke):
+            level_marks[bname] = _ramp(tilt, LEVEL_FULL, LEVEL_ZERO) * float(np.mean([seat_marks[k] for k in family]))
 
     total = sum(SEAT_POINTS[k] * seat_marks[k] for k in SEAT_POINTS) + sum(
         LEVEL_POINTS[k] * level_marks[k] for k in LEVEL_POINTS

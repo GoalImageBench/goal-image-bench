@@ -3,7 +3,7 @@ id = "kinetic_mobile"
 name = "Assemble and balance a two-tier hanging mobile"
 version = "0.1.0"
 station = "dual_yam"
-time_limit_s = 900
+time_limit_s = 600
 
 [images]
 goals = ["mobile_close", "mobile"]
