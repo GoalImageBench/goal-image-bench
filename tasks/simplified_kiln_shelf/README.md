@@ -42,10 +42,10 @@ A kiln is fired only when the whole load is in place, so an incomplete load cann
 
 ## Known limitations
 
-- The station camera looks down on the roof and cannot see inside the kiln. The robot has to take the pedestal positions from `kiln_close` and the supplied camera calibration, and it gets no picture of a pot once it is inside.
+- The station camera looks down on the roof and sees little of the kiln's interior. In the goal state less than a tenth of any pot shows through the window. The robot has to take the pedestal positions from `kiln_close` and the supplied camera calibration, and it has almost no view of a pot once it is inside.
 - The kiln stays cold. There is no door, and nothing models heat or glaze.
 - Two pots can be carried or pushed on the fork together. The scorer only checks where they end up.
 
 ## Assets and licenses
 
-All geometry and the brick and wood textures are generated in Python (`kiln.py`) with `numpy`, `trimesh`, `scipy` and `Pillow`. There are no third-party meshes or images and no custom Newton patch (`solver_substeps = 1`).
+All geometry and the brick and wood textures are generated in Python (`kiln.py`) with `numpy`, `trimesh`, `scipy` and `Pillow`. There are no third-party meshes or images, so no redistribution permissions are needed. There is no custom Newton patch (`solver_substeps = 1`).
