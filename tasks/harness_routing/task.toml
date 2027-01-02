@@ -1,0 +1,12 @@
+[task]
+id = "harness_routing"
+name = "Weave ten wires on a harness board"
+version = "0.1.0"
+station = "dual_yam"
+time_limit_s = 900
+
+[images]
+goals = ["routed_close", "routed"]
+
+[submission]
+evaluation = "261231-230614-harness_routing-eval-claude-ab1e41831ad3"
