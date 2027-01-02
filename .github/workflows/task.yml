@@ -21,13 +21,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check files with the base revision of the validator
+      - name: Check files with the current task branch validator
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -eu
+          # A fork may already contain a main update whose sync is still running.
+          # Use the trusted upstream branches even when retrying an older event.
+          fork=$(git merge-base origin/main "$HEAD")
+          for i in {1..30}; do
+            if git merge-base --is-ancestor "$fork" origin/task; then break; fi
+            sleep 4
+            git fetch --no-tags origin task
+          done
+          BASE=$(git rev-parse origin/task)
+          if ! git merge-base --is-ancestor "$fork" "$BASE"; then
+            echo "::error::Maintainers must sync main into task and rerun this check. Keep the contributor branch unchanged."
+            exit 1
+          fi
           git checkout --detach "$BASE"
           git restore --source="$HEAD" --worktree -- tasks
           python -I -m pip install 'Pillow==13.0.0'

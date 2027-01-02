@@ -4,7 +4,9 @@
 
 Keep `main` as the default branch for the framework and empty stations. Contributors fork only `main` and submit one task at a time to `task`. If a task PR targets `main`, change its base to `task` before review.
 
-Merge framework updates into `main` first. From a clean checkout of `task`, merge the exact upstream `main` tip with `git merge --no-ff origin/main` after fetching both branches. Preserve the task tree and verify that all files outside `tasks/` match `origin/main`. Push the merge to `task` so new contributors share a trusted base with the collection. Keep task history out of `main`.
+Publish framework updates on `main`. The **Sync main into task** workflow merges each published tip into `task` with the collection as the first parent. It checks that the task tree is unchanged and everything outside `tasks/` matches the framework. Keep task history out of `main`.
+
+If a contributor forks during a sync, the PR check waits for their framework revision. If the sync fails, inspect the workflow log and rerun it on `main`. A maintainer can also run `bash scripts/sync-task.sh` from a clean, full checkout of the published `main` tip with push access. After syncing, rerun affected checks. Contributors can keep their original branches and evaluation commits.
 
 Use a merge commit for each accepted task. Keep `task` as the first parent and the reviewed PR head as the second. Run release checks and `gib freeze` from `task` with complete history.
 
