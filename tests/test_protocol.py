@@ -12,6 +12,28 @@ from simple_rua.tools.bridge import Bridge
 
 
 class GoalProtocol(unittest.TestCase):
+    def test_optional_wrists_stay_out_of_attachments(self):
+        from simple_rua.environment import Frame
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "obs").mkdir()
+        main = np.zeros((4, 6, 3), np.uint8)
+        small = np.full((4, 4, 3), 42, np.uint8)
+        spec = TaskSpec("test", "act", {}, main, 30, (Goal("view", main, {}, small),))
+        save_images(spec, root / "obs", keys=("goal",))
+        bridge = Bridge(root, SimpleNamespace(spec=spec), lambda *a, **kw: None, False)
+        start = bridge.observe(0, initial=Frame(0, main, {}, wrist_rgb=small))
+        goal = bridge.dispatch(1, "observe_goal", {}, {})
+        opening = Opening("", {}, (), start["data"], spec.goal_list())
+        self.assertEqual(opening.images, ("../obs/goal.png", "../obs/start.png"))
+        for response, name in ((start, "start"), (goal, "goal")):
+            self.assertEqual(response["image"], f"obs/{name}.png")
+            self.assertEqual(response["data"]["wrist_image_path"], f"../obs/wrist/{name}.png")
+            with Image.open(root / response["image"]) as image:
+                np.testing.assert_array_equal(image, main)
+            with Image.open(root / f"obs/wrist/{name}.png") as image:
+                np.testing.assert_array_equal(image, small)
+
     def test_goals_are_independent_of_robot_and_live_view(self):
         from gib.embodiments import OFFICIAL
         from gib.evaluator.episode import Episode
@@ -32,7 +54,11 @@ class GoalProtocol(unittest.TestCase):
                     for i, k in enumerate(labels):
                         cameras[k] = external(station, Camera((0.1 * i, -0.4, 0.7), (0, 0, 0)))
                     prepared = SimpleNamespace(
-                        images=images, sensor=SimpleNamespace(world=world), cameras=cameras, task=task
+                        images=images,
+                        wrist_images={},
+                        sensor=SimpleNamespace(world=world),
+                        cameras=cameras,
+                        task=task,
                     )
                     spec = Episode(prepared, None).spec
                     self.assertIs(spec.start, images["initial"])
@@ -103,6 +129,18 @@ class StationContract(unittest.TestCase):
             for tool in specs:
                 self.assertEqual(mcp[tool["name"]].inputSchema, tool["inputSchema"])
             self.assertEqual("arm" in mcp["solve_ik"].inputSchema["required"], name == "dual_yam")
+            arm = {"arm": "left"} if name == "dual_yam" else {}
+            q = [0.0] * (6 if arm else 7)
+            for query in ("solve_ik", "solve_fk", "solve_ik_batch", "solve_fk_batch"):
+                self.assertEqual("arm" in mcp[query].inputSchema["required"], bool(arm))
+                self.assertFalse(bridge.catalog[query].motion)
+            bridge.catalog["solve_fk"].validate(dict(joints=q, **arm))
+            bridge.catalog["solve_fk_batch"].validate(dict(joints=[q, q], **arm))
+            rows = [[0, 0, 0.2, 90], [0, 0, 0.2, 0, 1, 0, 0]]
+            bridge.catalog["solve_ik_batch"].validate(dict(poses=rows, seed=[q, q], **arm))
+            for bad_rows in ([], rows * 33, [[0, 0, 0]]):
+                with self.assertRaises(ValueError):
+                    bridge.catalog["solve_ik_batch"].validate(dict(poses=bad_rows, **arm))
             valid = dict(tool="move_j", points=[[0.0] * size])
             batch = bridge.catalog["execute"]
             self.assertEqual(batch.validate({"actions": [valid]})["actions"], [valid])
@@ -185,6 +223,7 @@ class StationContract(unittest.TestCase):
         from gib.embodiments import resolve
 
         views = {"external": np.zeros((4, 4, 3)), "left": np.ones((2, 2, 3)), "right": np.full((2, 2, 3), 2)}
+        views["wrist"] = np.full((4, 3, 3), 3)
         self.assertIs(resolve("franka").compose_observation(views), views["external"])
         image = resolve("dual_yam").compose_observation(views)
         self.assertEqual(image.shape, (6, 4, 3))

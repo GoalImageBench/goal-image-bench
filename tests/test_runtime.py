@@ -33,6 +33,46 @@ class RuntimeTests(unittest.TestCase):
         )
         return Runtime(c, rewindable=True)
 
+    def test_kinematics_match_newton_and_sandbox(self):
+        from gib.embodiments.queries import sandbox_module
+
+        for name in OFFICIAL:
+            r = self.robot(name)
+            device = resolve(name)
+            world = r.sim.world
+            public = device.describe(world)
+            offline = {}
+            exec(sandbox_module(public), offline)
+            state = r.measure()
+            for side in ("left", "right") if name == "dual_yam" else (None,):
+                with self.subTest(station=name, arm=side):
+                    args = {"arm": side} if side else {}
+                    actual = state[side] if side else state
+                    start = 7 if side == "right" else 0
+                    q = state["joint_pos"][start : start + 6] if side else state["joints"]
+                    pose = r.query("solve_fk", dict(joints=q, **args))
+                    np.testing.assert_allclose(pose["xyz"], actual["xyz"], atol=6e-6)
+                    self.assertAlmostEqual(abs(np.dot(pose["quat_wxyz"], actual["quat_wxyz"])), 1, places=6)
+                    fk = offline["fk"]([q, q], **args)
+                    np.testing.assert_allclose(fk[0], pose["xyz"] + pose["quat_wxyz"], atol=1e-12)
+                    camera, axes = offline["wrist_camera_pose"](q, **args)
+                    self.assertEqual(camera.shape, (3,))
+                    np.testing.assert_allclose(axes.T @ axes, np.eye(3), atol=1e-12)
+                    target = [-0.18 if side == "left" else 0.18, 0, 0.06, 90]
+                    goals = [target, [2, 2, 2, 0], fk[1].tolist(), [0, 0, 0.2, 0, 0, 0, 0]]
+                    result = r.query("solve_ik_batch", dict(poses=goals, **args))["results"]
+                    self.assertEqual([x["success"] for x in result], [True, False, True, False])
+                    self.assertNotIn("joints", result[1])
+                    joint = result[0]["joints"]
+                    np.testing.assert_allclose(offline["ik"](target, **args), joint, atol=1e-10)
+                    np.testing.assert_allclose(offline["fk"](joint, **args)[:3], target[:3], atol=3e-4)
+                    np.testing.assert_allclose(offline["ik"](fk[0], seed=q, **args), q, atol=1e-10)
+                    self.assertEqual(
+                        r.query("solve_fk_batch", dict(joints=[q, q], **args))["results"], [pose, pose]
+                    )
+                    self.assertEqual(r.tick, 0)
+                    self.assertEqual(r.measure(), state)
+
     def test_discarded_solver_failure(self):
         r = self.robot("franka")
         r.advance()

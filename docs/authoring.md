@@ -20,7 +20,7 @@ Use `from gib.sdk import Scene, Camera`. All asset positions are in metres relat
 
 | Interface | Data |
 |---|---|
-| `Scene(camera=None, solver_substeps=1)` | Keep `camera=None` for the initial layout. Goal layouts may specify an external camera. Substeps may be 1, 2 or 4 per drive interval. |
+| `Scene(camera=None, solver_substeps=1)` | Each layout can specify an external camera. `None` selects the station default. Substeps may be 1, 2 or 4 per drive interval. |
 | `Camera(eye, target, up, fx, fy, cx, cy)` | External pinhole. Supply eye and target. Up defaults to +z. Use a nonparallel up vector for a vertical view. Optional intrinsics in pixels inherit the station values. |
 | `scene.mesh(name, mesh, xyz=..., mass=...)` | A local trimesh.Trimesh, mass in kg, optional xyzw, fixed, friction, linear RGB, roughness, metallic and a list of convex collision meshes in hulls. Default collision uses one convex hull. Pass explicit pieces for concave cavities. |
 | `scene.visual(name, mesh, ...)` | Attach another visible surface in the local frame of an existing rigid body. It shares the body's motion and leaves mass, inertia and collision shapes unchanged. |
@@ -31,7 +31,21 @@ Use `from gib.sdk import Scene, Camera`. All asset positions are in metres relat
 
 Check the [asset scale and task name](../CONTRIBUTING.md#asset-scale-and-task-names) before recording evidence. Default flexible assets preserve rest edge lengths across layouts within 2%. Stationary pins stay put.
 
-The YAM frame combines a 1280×720 external view and two 640×360 wrist views below it. Franka uses its original 960×720 external observation. Keep all raw views at station calibration and native resolution. The agent can crop or zoom its own copies. Only goal layouts may override the external camera. Calibration is supplied in robot.camera for live observations and robot.goal_cameras for goals in attachment order. The sandbox camera module projects points using the live external view.
+### Camera views
+
+The external camera in `setup("initial")` supplies the initial image and every live observation. Choose its position, viewing direction and intrinsics for your task. Reuse that camera for [at least one full-frame final goal](../CONTRIBUTING.md#choosing-goal-images). Additional goals can each use a different external camera. Each call to `Scene()` defaults to the station camera, even when the initial layout uses a custom one.
+
+For example, a task with goals `final` and `detail` can use the same live view for `initial` and `final`, plus a top-down view for `detail`. In `setup(label)`, select the camera before adding the scene objects.
+
+```python
+live = Camera(eye=(0, -0.7, 0.6), target=(0, 0, 0.05))
+detail = Camera(eye=(0, 0, 0.4), target=(0, 0, 0), up=(0, 1, 0))
+scene = Scene(camera=detail if label == "detail" else live)
+```
+
+Dual YAM combines a 1280×720 external view and two 640×360 wrist views below it. Franka returns the original 960×720 external image. Its synchronized 1920×1080 wrist image is available separately at `wrist_image_path`. This virtual camera uses the nominal D415 RGB field of view (69° horizontal, 42° vertical). Its optical centre is at (46.5, 0, 36) mm in `panda_hand`, with a 32° tilt toward the fingertips. The physical housing and collision geometry are unchanged. The model can open this file with `view_image` or Python. Preview writes the optional views under the run's `images/wrist/` directory. Only the primary images belong in the submitted task.
+
+The station fixes wrist camera mounts and image resolutions. Keep raw images uncropped. The agent can crop or zoom its own copies. Calibration is supplied in `robot.camera` for live observations, `robot.goal_cameras` for goals in attachment order and `robot.wrist_cameras` for the fixed mounts. The sandbox `camera` module projects points using the live external view.
 
 The robot can review a goal with `observe_goal(index=2)` or `observe_goal(label="detail")`. Use one selector. Indexing starts at 1 and omitting the selector returns the first goal. Each reply includes the label, 1-based index, image path and external calibration. Attachment order is independent of the number of physical cameras in a live observation. Choose labels that make the relationship between multiple views or stages clear.
 

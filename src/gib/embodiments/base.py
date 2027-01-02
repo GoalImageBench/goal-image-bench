@@ -1,10 +1,10 @@
 """A station has no per-episode mutable state."""
 
 from abc import ABC, abstractmethod
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
-from simple_rua.tools.catalog import Arguments
+from pydantic import Field, create_model, model_validator
+from simple_rua.tools.catalog import Arguments, ToolSpec
 
 
 class PoseIK(Arguments):
@@ -19,6 +19,35 @@ class PoseIK(Arguments):
         if (self.yaw is None) == (self.quat_wxyz is None):
             raise ValueError("Provide either yaw or a four-component quat_wxyz")
         return self
+
+
+def kinematic_tools(size, *, dual=False):
+    arm = {"arm": (Literal["left", "right"], ...)} if dual else {}
+    joints = Annotated[list[float], Field(min_length=size, max_length=size)]
+    yaw = Annotated[list[float], Field(min_length=4, max_length=4)]
+    quat = Annotated[list[float], Field(min_length=7, max_length=7)]
+    ik = create_model("IK", __base__=PoseIK, seed=(joints | None, None), **arm)
+    fk = create_model("FK", __base__=Arguments, joints=(joints, ...), **arm)
+    many_ik = create_model(
+        "BatchIK",
+        __base__=Arguments,
+        poses=(list[yaw | quat], Field(min_length=1, max_length=64)),
+        seed=(joints | Annotated[list[joints], Field(min_length=1, max_length=64)] | None, None),
+        **arm,
+    )
+    many_fk = create_model(
+        "BatchFK", __base__=Arguments, joints=(list[joints], Field(min_length=1, max_length=64)), **arm
+    )
+    return {
+        "solve_ik": ToolSpec(ik, "TCP IK without motion. Use yaw degrees or quat_wxyz. Optional joint seed."),
+        "solve_fk": ToolSpec(fk, "TCP xyz and quat_wxyz for arm joints in radians, excluding gripper."),
+        "solve_ik_batch": ToolSpec(
+            many_ik,
+            "Independent TCP targets [x,y,z,yaw_deg] or [x,y,z,qw,qx,qy,qz]. "
+            "Optional joint seed or one per row. Returns ordered results with success and errors.",
+        ),
+        "solve_fk_batch": ToolSpec(many_fk, "Ordered TCP poses for rows of arm joints, excluding gripper."),
+    }
 
 
 def waypoints(size):

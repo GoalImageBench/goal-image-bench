@@ -36,7 +36,7 @@ def intrinsics(cal):
 
 
 class Sensors:
-    """One long-lived Kit process for the external camera and both YAM wrists."""
+    """One long-lived Kit process for the external camera and the station's wrists."""
 
     def __init__(self, world, embodiment):
         cmd = command()
@@ -92,6 +92,10 @@ class Sensors:
         self.reset = True
 
     def rgb(self, cal, *, settle=False):
+        return self.capture(cal, settle=settle)[0]
+
+    def capture(self, cal, *, settle=False):
+        """Return the primary image and optional separate wrist view from one exposure."""
         world = self.world
         poses = world.state.body_q.numpy()
         transforms = [matrices(poses)]
@@ -136,7 +140,7 @@ class Sensors:
             end = offset + int(np.prod(shape))
             views[name] = pixels[offset:end].reshape(shape)
             offset = end
-        return self.embodiment.compose_observation(views)
+        return self.embodiment.compose_observation(views), views.get("wrist")
 
     def close(self):
         self.stream.close()

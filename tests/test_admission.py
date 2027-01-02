@@ -786,6 +786,7 @@ class Admission(unittest.TestCase):
             layouts={"final": {}},
             cameras={"initial": {}, "final": {}},
             images={key: np.zeros((4, 4, 3), np.uint8) for key in self.task.labels},
+            wrist_images={},
         )
         session = Mock()
         evidence = session.start.return_value

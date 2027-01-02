@@ -2,7 +2,7 @@
 
 import shutil
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
 
@@ -52,11 +52,15 @@ class Prepared:
     sensor: object
     images: dict
     digest: str
+    wrist_images: dict = field(default_factory=dict)
 
     def render(self, label):
         w = self.sensor.world
         w.place(w.meta["home"], self.layouts[label])
-        return self.sensor.rgb(self.cameras[label], settle=True)
+        rgb, wrist = self.sensor.capture(self.cameras[label], settle=True)
+        if wrist is not None:
+            self.wrist_images[label] = wrist
+        return rgb
 
 
 @contextmanager
@@ -92,6 +96,11 @@ def render_images(prepared, out, verify, save, replace):
         row = dict(
             renderer=RENDERER, camera=prepared.cameras[label], rgb_sha256=sha256(actual.tobytes()).hexdigest()
         )
+        if label in prepared.wrist_images:
+            wrist = prepared.wrist_images[label]
+            (photos / "wrist").mkdir(exist_ok=True)
+            Image.fromarray(wrist).save(photos / "wrist" / (label + ".png"))
+            row["wrist_sha256"] = sha256(wrist.tobytes()).hexdigest()
         if verify:
             row.update(compare(pixels(task.picture(label)), actual, rtx=True))
         report[label] = row

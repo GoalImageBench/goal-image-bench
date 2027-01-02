@@ -49,13 +49,16 @@ class Opening:
                      "Use clock() to check elapsed and remaining evaluation time. "
                      "System time and shell commands such as date cannot tell you the deadline.\n\n" + rules)
         if "execute" in self.tools:
-            rules += (" Use execute only for actions you can decide together. They run in order and return "
-                      "one observation at the end or on a stall.")
+            rules += (" Use execute only for actions you can decide together. At completion or interruption "
+                      "it returns one final image and paths to earlier action images. Read history_path for "
+                      "per-action image_path, state, sample_ns and end_ns. Waypoints have no separate images.")
         task = ["## Task Specification"]
         if self.instruction:
             task.append(self.instruction)
         for goal in self.goals:
             task.append(f'Goal image {goal["index"]} ({goal["label"]}) at {goal["image_path"]}')
+            if "wrist_image_path" in goal:
+                task.append(f'Optional wrist view at {goal["wrist_image_path"]}')
         current = "Current camera image (last attachment)" if attachments else "Current camera image"
         return "\n\n".join([
             rules, "\n".join(task),

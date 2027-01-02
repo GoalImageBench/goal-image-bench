@@ -34,6 +34,32 @@ Scene initialization and explicit changes of scene still clear the renderer's te
 
 The evaluator supplies the goals in manifest order, then the actual initial camera observation, with public calibration and robot information. It owns the evaluation clock and motions. The model's script interpreter sees its working directory and read-only observations. Scoring receives a separate copy of the state log and goal coordinates through a short-lived process. No author scoring function participates in the online controller.
 
+### Action history and optional views
+
+`execute` takes a fixed list of motions. On completion or interruption it returns one final image, the primary paths in `intermediate_images` and a `history_path` pointing to a JSON array in action order. Each entry contains `step`, `motion`, `end_ns`, `sample_ns`, `state`, `image_path` and, for Franka, `wrist_image_path`. All paths are relative to the model's work directory. The state belongs to the exposure. Both timestamps use the evaluation clock.
+
+An intermediate action uses the last confirmed exposure at or before completion, with up to one camera period of lag. Adjacent short actions can share an exposure. The final action retains the normal post-motion observation. The runner keeps intermediate files private until the batch ends. It adds no waits, extra camera samples or model callbacks. Skipped actions and internal waypoints have no entries.
+
+Franka attaches only the external image. For an image such as `../obs/step-003.png`, the same exposure's wrist image is available at `../obs/wrist/step-003.png`. This also applies to initial observations, goals and independent observations. Dual YAM retains the two wrist panels in its primary image. Record the platform digest when comparing results across interface revisions.
+
+### Kinematics
+
+Both stations expose `solve_fk(joints)`, `solve_fk_batch(joints)`, `solve_ik(x, y, z, yaw=...)` (or `quat_wxyz=...`) and `solve_ik_batch(poses)` over MCP. Supply `arm="left"` or `arm="right"` for YAM. Omit the arm for Franka. A joint vector has six YAM angles or seven Franka angles in radians, excluding the gripper. Batches accept up to 64 rows and return ordered `results`. An IK row is `[x,y,z,yaw_deg]` or `[x,y,z,qw,qx,qy,qz]` in table coordinates and metres. Each IK result reports success or failure and, when the solver ran, the position and rotation residuals.
+
+The sandbox has a read-only copy of the same robot model and vectorized solver. The Python functions take one vector or a rectangular array of vectors. An optional IK seed can be shared or supplied per target. Unseeded queries use fixed robot geometry and the target. Supply measured joints as the seed to start near the current posture. The solver checks joint limits and the Franka Cartesian workspace. It does not check collisions or command motion.
+
+```python
+from kinematics import fk, ik, wrist_camera_pose
+
+poses = [[-0.18, 0, 0.12, 90], [-0.18, 0, 0.06, 90]]
+q, ok, metres, radians = ik(poses, arm="left", return_info=True)
+if ok.all():
+    tcp = fk(q, arm="left")
+    centres, rotations = wrist_camera_pose(q, arm="left")
+```
+
+Failed Python IK rows contain NaNs. Each camera rotation maps right, down and forward to table axes. Offline scripts run under the existing budget, including any calls to these helpers. Independent replay measures each complete sandbox invocation, including startup and failed commands. Only the model can submit robot actions.
+
 ## Agent sessions
 
 `gib eval` and `gib suite` use the [Harness Adapter contract](harness-adapter.md). Each integration reports three kinds of events, identifies the matching MCP transactions and declares its dispatch and resume conditions. The common scheduler owns the clock. The registry applies the submission criteria after the score and clock audit are complete. A run can be valid for research even if its model is ineligible for task admission.

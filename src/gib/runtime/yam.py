@@ -17,6 +17,8 @@ from yam_arena import YAM_URDF, station
 from yam_arena import constants as c
 from yam_arena.analysis import read_stl
 
+from gib.embodiments.queries import KinematicQueries
+
 from .control import MotionController
 from .dynamics import Dynamics
 from .world import World, xf
@@ -161,8 +163,10 @@ def load(folder):
         return Dynamics(folder, world=YamWorld)
 
 
-class YamController(MotionController):
+class YamController(KinematicQueries, MotionController):
     """One clock, one synchronized pair of targets and a shared contact solver."""
+
+    station = "dual_yam"
 
     def __init__(self, sim, output, stop):
         self.sim = sim
@@ -172,12 +176,6 @@ class YamController(MotionController):
         self.origin = np.array([0.0, 0.0, sim.world.table["height"]])
         wrists = {side: m.body(f"{side}_yam_gripper").id for side in SIDES}
         self.initialize(output, stop, wrists, [*range(6), *range(8, 14)])
-
-    def solve_ik(self, x, y, z, yaw=None, quat_wxyz=None, arm=None):
-        if arm not in SIDES:
-            raise ValueError("Select arm='left' or 'right'")
-        q = yam.solve(self.sim.world.bases[arm] - self.origin, x, y, z, yaw, quat_wxyz)
-        return dict(arm=arm, joints=q)
 
     def validate_actions(self, actions):
         with self.lock:

@@ -27,10 +27,14 @@ class Goal:
     label: str
     image: "ndarray"
     calibration: dict
+    wrist_rgb: "ndarray | None" = None
 
     def public(self, index):
         name = "goal.png" if index == 1 else f"goal_{index}.png"
-        return dict(index=index, label=self.label, image_path=f"../obs/{name}", camera=self.calibration)
+        data = dict(index=index, label=self.label, image_path=f"../obs/{name}", camera=self.calibration)
+        if self.wrist_rgb is not None:
+            data["wrist_image_path"] = f"../obs/wrist/{name}"
+        return data
 
 
 @dataclass(frozen=True)
@@ -106,6 +110,7 @@ class Frame:
     host: dict | None = None          # Private monotonic timestamps, never part of state
     target_ns: int | None = None     # Optional independent presentation and scoring clock
     terminal: bool = False
+    wrist_rgb: "ndarray | None" = None  # Optional separate view from the same exposure
 
 
 @dataclass(frozen=True)

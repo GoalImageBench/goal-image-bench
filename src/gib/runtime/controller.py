@@ -12,6 +12,8 @@ from simple_rua_envs.panda.motion import JOINT_ACCELERATION, JOINT_SPEED, Motion
 from simple_rua_envs.panda.physics import PandaMotion
 from simple_rua_envs.panda.robot import ARM_DAMPING, DEFAULT_GRIPPER, PHYSICS_HZ
 
+from gib.embodiments.queries import KinematicQueries
+
 from .control import MotionController
 from .dynamics import DT, Dynamics
 from .world import ARMATURE
@@ -72,7 +74,9 @@ class Arm:
         self.tcp.entity_pose = pose(state.body_q.numpy()[self.tip])
 
 
-class Controller(PandaMotion, MotionController):
+class Controller(KinematicQueries, PandaMotion, MotionController):
+    station = "franka"
+
     def __init__(self, arm, gripper, output, stop):
         self.gripper = gripper
         self.bind(arm, gripper)

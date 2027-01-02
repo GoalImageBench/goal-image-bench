@@ -1,5 +1,4 @@
 from dataclasses import asdict
-from typing import Literal
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -9,11 +8,7 @@ from simple_rua_envs.yam import FORWARD, SIDES
 from yam_arena import constants as c
 from yam_arena import station
 
-from .base import Embodiment, PoseIK, waypoints
-
-
-class ArmIK(PoseIK):
-    arm: Literal["left", "right"]
+from .base import Embodiment, kinematic_tools, waypoints
 
 
 class DualYam(Embodiment):
@@ -23,7 +18,7 @@ class DualYam(Embodiment):
             "Synchronized waypoints [left q1..6, opening, right q1..6, opening]. Radians, openings 0 closed to 1 fully open.",
             True,
         ),
-        "solve_ik": ToolSpec(ArmIK, "Select left or right TCP. Use yaw degrees or quat_wxyz. No motion."),
+        **kinematic_tools(6, dual=True),
     }
 
     def describe(self, world):
@@ -42,7 +37,7 @@ class DualYam(Embodiment):
             wrist_cameras=wrists,
             description="Table centre, metres, x right, y away and z up. move_j takes synchronized "
             "left q1..6, opening, right q1..6, opening. Radians, opening 0 closed to 1 fully open. "
-            "solve_ik requires arm left or right. External camera above two unmodified wrist feeds. "
+            "Kinematics require arm left or right. External camera above two unmodified wrist feeds. "
             "No automatic collision avoidance.",
             bases={s: (v - [0, 0, TABLE_Z]).tolist() for s, v in w.bases.items()},
             joint_limits=arm.LIMITS.tolist(),

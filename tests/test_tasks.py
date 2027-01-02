@@ -173,6 +173,47 @@ class Contract(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Glass requires"):
                 body(None, "jar", dict(part, glass_ior=invalid))
 
+    def test_panda_d415_framing(self):
+        from scipy.spatial.transform import Rotation
+        from yam_arena.urdf import forward_kinematics
+
+        from gib.embodiments.franka import wrist
+        from gib.stations.camera import ASSETS
+
+        camera = wrist()
+        lens = camera.lens
+        np.testing.assert_allclose(camera.pos, [0.0465, 0, 0.036])
+        self.assertEqual((lens.width, lens.height), (1920, 1080))
+        centre = np.array([lens.width, lens.height]) / 2
+        focal = np.array([lens.fx, lens.fy])
+        np.testing.assert_allclose(np.rad2deg(2 * np.arctan(centre / focal)), [69, 42])
+        axes = Rotation.from_quat(camera.rot_xyzw).as_matrix() * [1, -1, -1]
+
+        def project(points):
+            v = (points - camera.pos) @ axes
+            self.assertTrue(np.all(v[..., 2] > 0))
+            return v[..., :2] / v[..., 2:] * focal + [lens.cx, lens.cy]
+
+        tcp = project(np.array([0, 0, 0.1034]))
+        np.testing.assert_allclose(tcp, [960, 604], atol=0.5)
+        # At full opening the outer edges of both pads extend 31 px beyond the frame.
+        bodies = json.loads((ASSETS / "scene.json").read_text())["bodies"]
+        for gap, right_pad in ((0, [767, 961]), (0.04, [371, 657]), (0.08, [-31, 354])):
+            q = dict(panda_finger_joint1=gap / 2, panda_finger_joint2=gap / 2)
+            links = forward_kinematics(ASSETS / "panda.urdf", q, root="panda_hand")
+            bounds = []
+            for name in ("panda_leftfinger", "panda_rightfinger"):
+                pad = bodies[name]["visual"][0]
+                pose = pad["pose"]
+                with np.load(ASSETS / (name + ".npz")) as mesh:
+                    points = Rotation.from_quat(pose[3:]).apply(mesh[pad["vertices"]]) + pose[:3]
+                link = links[name]
+                uv = project(points @ link[:3, :3].T + link[:3, 3])
+                self.assertTrue(np.all((uv[:, 1] > 0) & (uv[:, 1] < lens.height)))
+                bounds.append([uv[:, 0].min(), uv[:, 0].max()])
+            np.testing.assert_allclose(np.add(bounds[0], bounds[1][::-1]), lens.width, atol=1)
+            np.testing.assert_allclose(bounds[1], right_pad, atol=1)
+
     def test_panda_hand(self):
         import warp as wp
         from simple_rua_envs.panda.robot import DEFAULT_GRIPPER, GRIPPERS, HOME

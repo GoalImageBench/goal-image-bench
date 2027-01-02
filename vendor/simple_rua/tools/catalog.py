@@ -37,5 +37,6 @@ def batch(tools):
     return ToolSpec(
         model,
         "Run these motions in order after validating the list. Stop on interruption "
-        "or failure. Return one final observation.",
+        "or failure. Return the final observation, intermediate_images and history_path (JSON). "
+        "Intermediate frames use the last exposure at or before each action end, without pausing.",
     )

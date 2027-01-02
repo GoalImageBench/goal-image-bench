@@ -1,5 +1,6 @@
 """SSH contributor mode. The two endpoints use pipes and unrelated clocks, without a GPU."""
 
+import base64
 import os
 import shlex
 import subprocess
@@ -40,18 +41,24 @@ def worker(root, profile, limit):
     for name in ("trace", "work", "obs", "video"):
         (root / name).mkdir()
     image = np.zeros((32, 32, 3), np.uint8)
+    wrist = np.full_like(image, 255)
+
+    def render_sample(row):
+        row["wrist_rgb"] = wrist
+        return image
+
     spec = TaskSpec(
         "unit_case",
         "test",
         {},
         image,
         30,
-        (Goal("goal", image, {}),),
+        (Goal("goal", image, {}, wrist_rgb=wrist),),
         tools={"move_j": ToolSpec(TickMotion, "advance", True)},
         metadata=dict(physics_hz=250, time_limit_s=limit, host_timing=2, deployment="test"),
     )
     env = SimpleNamespace(
-        spec=spec, render_sample=lambda _: image, public_state=lambda x: x, evaluate=lambda row, seconds: None
+        spec=spec, render_sample=render_sample, public_state=lambda x: x, evaluate=lambda row, seconds: None
     )
     save_images(spec, root / "obs", keys=("goal",))
     driver = Driver(env, Serial(limit * NS))
@@ -118,6 +125,27 @@ class Remote(unittest.TestCase):
         self.assertEqual(
             costs["online_ns"], schedule(groups, {x["call"]: x["duration_ns"] for x in costs["tools"]})[0]
         )
+
+    def test_execute_keeps_wrist_and_history_on_worker(self):
+        proc = self.start()
+        hello = receive(proc.stdout)
+        self.assertEqual(len(hello["images"]), 2)
+        self.assertEqual(hello["opening"]["goals"][0]["wrist_image_path"], "../obs/wrist/goal.png")
+        actions = [dict(tool="move_j", ticks=10)] * 2
+        send(proc.stdin, tool="execute", args={"actions": actions}, rpc=1)
+        reply = receive(proc.stdout)
+        obs = self.root / "obs"
+        self.assertEqual(base64.b64decode(reply["png"]), (obs / "step-002.png").read_bytes())
+        self.assertEqual(reply["data"]["history_path"], "../obs/execute-1.json")
+        first, last = read(obs / "execute-1.json")
+        self.assertEqual(last["wrist_image_path"], reply["data"]["wrist_image_path"])
+        send(proc.stdin, tool="view_image", args={"path": first["wrist_image_path"]}, rpc=2)
+        wrist = base64.b64decode(receive(proc.stdout)["png"])
+        self.assertEqual(wrist, (obs / "wrist/step-001.png").read_bytes())
+        send(proc.stdin, finish=True)
+        self.assertFalse(receive(proc.stdout)["deadline"])
+        send(proc.stdin, version="fixture", fixture=True, argv=[], permissions={}, events="")
+        self.assertEqual(proc.wait(timeout=15), 0)
 
     def test_deadline(self):
         proc = self.start(limit=1)

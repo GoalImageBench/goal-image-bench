@@ -14,6 +14,37 @@ from gib.stations.camera import external
 
 @unittest.skipUnless(os.environ.get("GIB_TEST_ISAAC") == "1", "requires an RTX GPU and Isaac Sim")
 class IsaacTest(unittest.TestCase):
+    def test_franka_wrist_projection_tracks_the_hand(self):
+        from gib.embodiments import resolve
+        from gib.embodiments.queries import parameters
+        from gib.kinematics import Kinematics
+        from gib.runtime.build import compile_scene, renderer
+
+        scene = Scene()
+        scene.box(
+            "marker", (0.018, 0.018, 0.001), xyz=(0.08, 0.25, 0.0005), mass=0.1, color=(0.04, 0.9, 0.04)
+        )
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "world"
+        layouts = compile_scene(root, "franka", {"initial": scene})
+        with closing(renderer(root, "franka")) as sensor:
+            world = sensor.world
+            robot = resolve("franka").describe(world)
+            solver = Kinematics(**parameters(robot))
+            lens = robot["wrist_cameras"]["wrist"]["lens"]
+            for turn in (0, 0.4):
+                q = np.array(world.meta["home"])
+                q[0] += turn
+                world.place(q, layouts["initial"])
+                rgb, wrist = sensor.capture(robot["camera"], settle=True)
+                self.assertEqual(rgb.shape, (720, 960, 3))
+                self.assertEqual(wrist.shape, (1080, 1920, 3))
+                r, g, b = wrist.astype(float).transpose(2, 0, 1)
+                y, x = np.where((g > 2 * r) & (g > 2 * b) & (g > 60))
+                c, rotation = solver.wrist_camera_pose(q[:7])
+                p = rotation.T @ ([0.08, 0.25, 0.001] - c)
+                uv = p[:2] / p[2] * [lens["fx"], lens["fy"]] + [lens["cx"], lens["cy"]]
+                np.testing.assert_allclose([x.mean() + 0.5, y.mean() + 0.5], uv, atol=2)
+
     def test_calibrated_scene_reset(self):
         from gib.runtime.build import compile_scene, renderer
 

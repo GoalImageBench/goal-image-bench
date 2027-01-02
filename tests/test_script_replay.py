@@ -71,14 +71,23 @@ class ScriptReplayTest(unittest.TestCase):
         from simple_rua.tools import sandbox
 
         from gib.agents.sandbox import prepare_sandbox
+        from gib.embodiments import resolve
 
         run = self.base / "live"
         for name in ("obs", "work", "trace"):
             (run / name).mkdir(parents=True)
         Image.new("RGB", (16, 16)).save(run / "obs/goal.png")
-        prepare_sandbox(run, None)
+        prepare_sandbox(run, resolve("franka").describe(None))
         recorder = ScriptRecorder(run)
-        cmd = """python3 -c 'import sys, scipy; print(sys.executable); print(sys.version.split()[0])'"""
+        cmd = """python3 - <<'PY'
+import sys, numpy as np
+from kinematics import fk, ik, wrist_camera_pose
+q = ik([[0, 0, 0.2, 0], [0.1, 0, 0.15, 45]])
+np.testing.assert_allclose(fk(q)[:, :3], [[0, 0, 0.2], [0.1, 0, 0.15]], atol=3e-4)
+assert wrist_camera_pose(q)[0].shape == (2, 3)
+print(sys.executable)
+print(sys.version.split()[0])
+PY"""
         result = recorder.run(1, cmd, lambda text: sandbox.run(run, text))
         self.assertEqual(result["exit_code"], 0, result)
         executable, version = result["output"].splitlines()

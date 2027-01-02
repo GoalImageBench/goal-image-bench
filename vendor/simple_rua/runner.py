@@ -49,6 +49,9 @@ def save_images(spec, dest, keys=("start", "goal")):
     if "goal" in keys:
         for goal, public in zip(spec.goals, spec.goal_list(), strict=True):
             Image.fromarray(goal.image).save(dest / Path(public["image_path"]).name)
+            if goal.wrist_rgb is not None:
+                (dest / "wrist").mkdir(exist_ok=True)
+                Image.fromarray(goal.wrist_rgb).save(dest / "wrist" / Path(public["wrist_image_path"]).name)
 
 
 def collect(proc, trace, agent, log, harness=None, host_timing=False):

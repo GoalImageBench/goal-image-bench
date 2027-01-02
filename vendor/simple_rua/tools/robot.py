@@ -72,7 +72,7 @@ def create_server(root, tools):
         return image(await request("view_image", path=path))
 
     async def observe() -> CallToolResult:
-        """Get a fresh camera image, its relative image_path and matching robot state."""
+        """Return an image, image_path and state. Open a separate wrist_image_path with view_image if present."""
         return as_observation(await request("observe"))
 
     async def observe_goal(index: int | None = None, label: str | None = None) -> CallToolResult:

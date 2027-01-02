@@ -17,6 +17,7 @@ class Work:
     freed: int | None = None
     job: dict | None = None
     result: MotionResult | None = None
+    history: list = field(default_factory=list)
 
 
 class Execution:
@@ -59,7 +60,9 @@ class Execution:
             if reply is None:
                 frame = next(f for f in self.d.recent if f.target_ns == shot["sample_ns"])
                 r = work.result
-                reply = self.bridge.observe(key, r.end_tick if r else 0, r.step if r else None, confirmed=frame)
+                history = (work.history, r) if work.packet.tool == "execute" else None
+                reply = self.bridge.observe(key, r.end_tick if r else 0, r.step if r else None,
+                                            confirmed=frame, history=history)
                 if "error" in work.meta:
                     reply["data"]["error"] = work.meta["error"]
                 if self.d.image_ns:
@@ -112,7 +115,6 @@ class Execution:
                 d.motion_call = work.key
                 try:
                     work.job = d.runtime.submit(name, args)
-                    return
                 except ValueError as exc:
                     d.motion_call = None
                     if work.result is None:
@@ -123,6 +125,10 @@ class Execution:
                     work.meta["error"] = (
                         f"Action {work.meta['action']} ({name}) failed. Earlier actions ran. No later actions ran. {exc}"
                     )
+                else:
+                    if work.result is not None:
+                        work.history.append(self.bridge.stage_step(work.result, d.recent[-1]))
+                    return
             work.freed = d.now
             self.motions.popleft()
             self.camera(work)

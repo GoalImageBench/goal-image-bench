@@ -455,12 +455,35 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(list(replies), [2, 1, 3])
         self.assertEqual(replies[2][0], 50 * MS)
         self.assertIn("Action 2 (move_j) interrupted", replies[1][1]["data"]["error"])
+        result = replies[1][1]["data"]
+        self.assertEqual(result["intermediate_images"], ["../obs/step-001.png"])
+        self.assertEqual(result["history_path"], "../obs/execute-1.json")
+        path = self.root / "obs/execute-1.json"
+        history = json.loads(path.read_text())
+        self.assertEqual([r["step"] for r in history], [1, 2])
+        self.assertEqual([r["motion"] for r in history], ["completed", "interrupted"])
+        self.assertEqual(history[0]["sample_ns"], 66_666_667)
+        self.assertEqual(history[0]["end_ns"], 84 * MS)
+        self.assertEqual(history[0]["state"], {"tick": 16})
+        self.assertEqual(history[1]["state"], result["state"])
+        self.assertTrue((self.root / "obs/step-001.png").is_file())
         self.assertEqual(driver.runtime.step, 3)
         self.assertEqual(self.source.costs[1]["busy_ns"], 160 * MS)
         self.assertEqual(self.source.costs[3]["busy_ns"], 40 * MS)
         replay = StreamDecisions(limit_ns=NS, frozen=self.source.groups)
         other, results, samples = self.drive(replay, packets)
         self.assertEqual((other.now, results, samples), (driver.now, replies, frames))
+        self.assertEqual(json.loads(path.read_text()), history)
+
+    def test_unfinished_batch_keeps_partial_observations_private(self):
+        actions = [dict(tool="move_j", ticks=15), dict(tool="move_j", ticks=400)]
+        packets = [self.call(1, 4 * MS, 4 * MS, "execute", dict(actions=actions))]
+        self.end(70 * MS)
+        driver, replies, _ = self.drive(self.source, packets)
+        self.assertTrue(driver.timed_out)
+        self.assertEqual(replies, {})
+        self.assertFalse(list((self.root / "obs").glob("step-*.png")))
+        self.assertFalse(list((self.root / "obs").glob("execute-*.json")))
 
     def test_builtin_validation_failure_reaches_the_clock_once(self):
         from mcp.server.fastmcp.exceptions import ToolError

@@ -1,5 +1,6 @@
 """Exercise the deployment scheduler at real 250 Hz tick and 30 Hz exposure rates."""
 import asyncio
+import json
 import tempfile
 import threading
 import unittest
@@ -8,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+from PIL import Image
 from simple_rua.environment import MotionResult, TaskSpec
 from simple_rua.recording.driver import TargetDriver
 from simple_rua.recording.target import NS
@@ -122,15 +124,48 @@ class Deployment(unittest.TestCase):
         self.assertEqual(driver.runtime.tick, 510)
         self.assertEqual(driver.runtime.step, 2)
         self.assertEqual([e["min_tick"] for k, e in self.events if k == "observation"], [505])
+        data = response["data"]
+        self.assertEqual(data["intermediate_images"], ["../obs/step-001.png"])
+        self.assertEqual(data["image_path"], "../obs/step-002.png")
+        self.assertTrue((self.bridge.root / "obs/step-001.png").is_file())
+        history = json.loads((self.bridge.root / "obs/execute-4.json").read_text())
+        self.assertEqual([r["sample_ns"] for r in history], [1_000_000_000, 2_033_333_334])
+        self.assertEqual([r["end_ns"] for r in history], [1_020_000_000, 2_020_000_000])
+        self.assertEqual([r["state"]["tick"] for r in history], [250, 508])
         self.finish()
         self.assertTrue(self.end.terminal)
         self.assertEqual(self.end.target_ns, driver.now)
+
+    def test_separate_wrist_files_are_paired_with_the_primary_exposure(self):
+        driver = self.boot()
+
+        def render(row):
+            row["wrist_rgb"] = np.full((2, 2, 3), row["tick"], dtype=np.uint8)
+            return driver.spec.start
+
+        driver.env.render_sample = render
+        action = {"tool": "move_j", "ticks": 18}
+        reply = self.bridge.call("execute", {"actions": [action, action]})
+        self.assertEqual(reply["image"], "obs/step-002.png")
+        self.assertEqual(reply["data"]["wrist_image_path"], "../obs/wrist/step-002.png")
+        obs = self.bridge.root / "obs"
+        history = json.loads((obs / "execute-1.json").read_text())
+        for row in history:
+            path = self.bridge.root / row["wrist_image_path"].removeprefix("../")
+            with Image.open(path) as wrist:
+                self.assertEqual(wrist.getpixel((0, 0))[0], row["state"]["tick"])
+        self.assertFalse(list((self.bridge.root / "trace").rglob("*.png")))
+        result = self.bridge.call("observe", {})
+        self.assertEqual(result["data"]["wrist_image_path"], "../obs/wrist/look-2.png")
+        self.assertTrue((obs / "wrist/look-2.png").exists())
+        self.finish()
 
     def test_stall_returns_one_feedback(self):
         driver = self.boot(first=20_000_001)
         stop = {"tool": "move_j", "ticks": 19, "status": "stalled"}
         response = self.bridge.call("execute", {"actions": [stop, stop]})
         self.assertIn("stalled", response["data"]["error"])
+        self.assertEqual(response["data"]["intermediate_images"], [])
         self.assertEqual(driver.runtime.step, 1)
         self.assertEqual([e["sampled_tick"] for k, e in self.events if k == "observation"], [25])
         self.assertEqual(driver.now, 110_000_000)

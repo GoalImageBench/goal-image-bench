@@ -26,7 +26,7 @@ def check_agent():
         print("Model sandbox and script audit OK", result.strip())
 
 
-def prepare_sandbox(out, camera):
+def prepare_sandbox(out, robot):
     from simple_rua.tools import sandbox
 
     target = out / "work/.local/lib/python3.12"
@@ -35,11 +35,14 @@ def prepare_sandbox(out, camera):
     if not site.is_dir():
         raise RuntimeError("Install the script sandbox dependencies with scripts/setup-agent.sh")
     shutil.copytree(site, out / "obs/.python", copy_function=os.link)
-    if camera is not None:
+    if robot is not None:
+        from gib.embodiments.queries import sandbox_module
         from gib.stations.calibration import camera_module
 
         with (out / "obs/.python/camera.py").open("x") as module:
-            module.write(camera_module(camera))
+            module.write(camera_module(robot["camera"]))
+        with (out / "obs/.python/kinematics.py").open("x") as module:
+            module.write(sandbox_module(robot))
     (target / "site-packages").symlink_to("../../../../obs/.python", target_is_directory=True)
     sandbox.check(out)
     check = sandbox.run(

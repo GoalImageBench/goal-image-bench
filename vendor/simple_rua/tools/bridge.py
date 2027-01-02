@@ -91,7 +91,37 @@ class Bridge:
             self.checked = sample
             self.changed.notify_all()
 
-    def observe(self, key, end_tick=0, step=None, *, initial=None, confirmed=None):
+    @staticmethod
+    def save_wrist(folder, name, frame):
+        if frame.wrist_rgb is not None:
+            from PIL import Image
+
+            (folder / "wrist").mkdir(exist_ok=True)
+            Image.fromarray(frame.wrist_rgb).save(folder / "wrist" / name, compress_level=1)
+
+    @staticmethod
+    def image_paths(frame, name):
+        paths = dict(image_path=f"../obs/{name}")
+        if frame.wrist_rgb is not None:
+            paths["wrist_image_path"] = f"../obs/wrist/{name}"
+        return paths
+
+    def stage_step(self, result, frame):
+        """Save the last exposure at/before an action boundary outside the agent's readable tree."""
+        from PIL import Image
+
+        name = f"step-{result.step:03}.png"
+        trace = self.root / "trace"
+        trace.mkdir(exist_ok=True)
+        Image.fromarray(frame.rgb).save(trace / name, compress_level=1)
+        self.save_wrist(trace, name, frame)
+        return self.step_record(result, frame, name)
+
+    def step_record(self, result, frame, name):
+        return dict(step=result.step, motion=result.motion, end_ns=result.end_tick * self.driver.period,
+                    sample_ns=frame.target_ns, state=frame.state, **self.image_paths(frame, name))
+
+    def observe(self, key, end_tick=0, step=None, *, initial=None, confirmed=None, history=None):
         from PIL import Image
         requested_ns = time.monotonic_ns()
 
@@ -118,6 +148,7 @@ class Bridge:
             self.driver.image(key, sample)
         copied_ns = time.monotonic_ns()
         path = self.root / "obs" / name
+        self.save_wrist(path.parent, name, sample)
         timing = {}
         if self.timing:
             encoded = io.BytesIO()
@@ -132,14 +163,28 @@ class Bridge:
             Image.fromarray(sample.rgb).save(path, compress_level=1)
         self.log("observation", id=key, image=name, sampled_tick=sample.tick, sampled_ns=sample.mono_ns,
                  requested_ns=requested_ns, copied_ns=copied_ns, min_tick=end_tick, **timing)
-        return dict(image=f"obs/{name}", data=dict(image_path=f"../obs/{name}", state=sample.state))
+        data = dict(state=sample.state, **self.image_paths(sample, name))
+        if history is not None:
+            earlier, last = history
+            for row in earlier:
+                for key_path in ("image_path", "wrist_image_path"):
+                    if key_path in row:
+                        rel = row[key_path].removeprefix("../obs/")
+                        (self.root / "trace" / rel).replace(self.root / "obs" / rel)
+            records = [*earlier, self.step_record(last, sample, name)]
+            index = self.root / "obs" / f"execute-{key}.json"
+            index.write_text(json.dumps(records, allow_nan=False))
+            data.update(history_path=f"../obs/{index.name}", intermediate_images=[r["image_path"] for r in earlier])
+        return dict(image=f"obs/{name}", data=data)
 
-    def motions(self, key, actions, meta):
+    def motions(self, key, actions, meta, *, batch=False):
         last = None
         error = None
+        history = []
         for index, action in enumerate(actions, 1):
             name = action["tool"]
             args = {k: v for k, v in action.items() if k != "tool"}
+            previous = self.driver.recent[-1] if last and self.driver else None
             try:
                 result = self.env.execute(name, args)
             except (ValueError, RuntimeError) as exc:
@@ -149,6 +194,8 @@ class Bridge:
                 break
             if not isinstance(result, MotionResult):
                 raise TypeError(f"{name} must return a MotionResult")
+            if previous is not None:
+                history.append(self.stage_step(last, previous))
             last = result
             meta.update(step=result.step, motion=result.motion, waypoint=result.waypoint)
             if result.motion != "completed":
@@ -161,7 +208,10 @@ class Bridge:
                     error += f". {result.detail}"
                 error += ". No later actions ran."
                 break
-        reply = self.observe(key, last.end_tick, last.step)
+        if batch and self.driver:
+            reply = self.observe(key, last.end_tick, last.step, history=(history, last))
+        else:
+            reply = self.observe(key, last.end_tick, last.step)
         if error:
             reply["data"]["error"] = error
             meta["error"] = error
@@ -204,7 +254,7 @@ class Bridge:
                 self.env.validate_actions(actions)
             finally:
                 meta["validate_end_ns"] = time.monotonic_ns()
-            return self.motions(key, actions, meta)
+            return self.motions(key, actions, meta, batch=True)
         return dict(data=self.env.execute(tool, args))
 
     def call(self, tool, args, sender=None):

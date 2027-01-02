@@ -18,7 +18,8 @@ Point to the view that makes the distinction clear. Focus on specifying the fina
 ## Scene and goals
 
 <!-- Embed full-resolution PNGs from this PR in the order below. Replace OWNER, REPO, SHA, TASK and LABEL.
-Use the stock station view for the initial scene and raw observations. The model may crop its own copies. -->
+The initial layout sets the live external camera, which may be custom. Include at least one
+full-frame final goal from that same view with the robot at home. -->
 
 **Initial scene**
 

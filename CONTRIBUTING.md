@@ -99,13 +99,15 @@ Run `gib check tasks/my_task` locally. This check includes uncommitted files but
 | `assets/` | Local task resources when needed |
 | `sim/changes.patch`, `sim/reason.md` | Only when the default Newton behavior needs a task-specific change |
 
-The author sets the time limit for everyone. Use the same assets across views. Use `Scene(camera=None)` for the initial layout and preserve the station's calibration, full frame and resolution in every raw observation. The model may crop or zoom an image after receiving it. See [authoring](docs/authoring.md) for signatures and units.
+The author sets the time limit for everyone. Use the same assets across views.
+
+Choose the external camera in `setup("initial")`. Use `Scene()` for the station default or pass a custom [`Camera`](docs/authoring.md#camera-views) to `Scene(camera=...)`. This camera stays fixed throughout the rollout. Keep the full frame and native resolution in every raw observation. The model may crop or zoom its own copies.
 
 ## Choosing goal images
 
-Use goal images to make the required outcome unambiguous. Every task **must include at least one full-frame goal image of the final state**. It must use exactly the same view as `observe()` with the robot at home. Use `Scene(camera=None)` at the station's native resolution. Franka shows the fixed external view. Dual YAM combines the fixed external view and both wrist views in one image. Close-ups and intermediate goals are optional and cannot replace this image.
+Every task **must include at least one full-frame goal image of the final state** that matches the view from `observe()` with the robot at home. Reuse the initial layout's external camera for this goal. If you chose a custom camera, pass it explicitly to both layouts. `camera=None` always selects the station default. Dual YAM combines the external view and both wrist views in one image.
 
-If that image uniquely specifies the goal, stop. One image of a study desk is enough when it shows where everything belongs. If a materially different, incorrect result would look the same, add only the views needed to tell them apart. For a different angle, change only the external camera. Both YAM wrist mounts stay fixed.
+If that image uniquely specifies the goal, stop. One image of a study desk is enough when it shows where everything belongs. If a materially different, incorrect result would look the same, add only the views needed to tell them apart. For a different angle, change only the external camera. All wrist mounts stay fixed. Franka's optional wrist views are generated automatically for the model. Submit the original 960×720 external images for Franka.
 
 Use an intermediate goal only when the final state hides a required object, position or condition. If tools must occupy specific slots in a closed drawer, show the closed drawer as the final goal. Add just one image of the open drawer with the tools in place and label it **intermediate**.
 

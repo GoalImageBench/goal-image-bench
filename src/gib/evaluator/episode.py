@@ -47,8 +47,14 @@ class Episode:
             f"You have {t.time_limit_s} seconds of evaluation time, including thinking and motion. "
             f"The total offline script budget is {t.budget_ns / 1e9:g} seconds (2% of the limit). "
             "Each goal has its own external calibration in goal_cameras, in attachment order. "
-            "The camera module uses the live external calibration only. All scripts, including failed ones, "
-            "count toward the budget. Exceeding the budget invalidates the episode. "
+            "The camera module uses the live external calibration only. Offline Python supports "
+            "`from kinematics import fk, ik, wrist_camera_pose`. "
+            "fk(joints, arm=None) returns [x,y,z,qw,qx,qy,qz], ik(poses, arm=None, seed=None) accepts "
+            "those poses or [x,y,z,yaw_deg] and returns joints (NaN on failure). wrist_camera_pose(joints, "
+            "arm=None) returns C,R (right/down/forward). All accept one row or a batch. Omit gripper values. "
+            "No collision checks. All run calls, including failures and sandbox startup, count toward the "
+            "script budget via independent replay on the reference machine. Local timings can differ. "
+            "Exceeding the budget invalidates the episode. "
             f"At {POLICY['limit_n']:g} N on any wrist the whole robot stops and attempts to retrace its last "
             f"{POLICY['history_ms']} ms of arm motion together, holding jaw openings. Protection consumes time. "
             "Release the objects and leave the result stable. Use clock() for evaluation time."
@@ -68,7 +74,10 @@ class Episode:
             robot_spec(prepared),
             prepared.images["initial"],
             CAMERA_HZ,
-            tuple(Goal(k, prepared.images[k], prepared.cameras[k]) for k in t.goals),
+            tuple(
+                Goal(k, prepared.images[k], prepared.cameras[k], prepared.wrist_images.get(k))
+                for k in t.goals
+            ),
             metadata=meta,
             tools=self.embodiment.tools,
         )
@@ -82,7 +91,8 @@ class Episode:
     def render_sample(self, row):
         world = self.p.sensor.world
         world.place(row["q"], row["poses"])
-        return self.p.sensor.rgb(self.p.cameras["initial"], settle=row["tick"] == 0)
+        rgb, row["wrist_rgb"] = self.p.sensor.capture(self.p.cameras["initial"], settle=row["tick"] == 0)
+        return rgb
 
     def evaluate(self, row, seconds):
         frame = dict(

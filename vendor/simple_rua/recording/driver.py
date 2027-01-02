@@ -79,7 +79,7 @@ class TargetDriver:
         frame = Frame(row["tick"], exposure.rgb, self.env.public_state(state), result, row["step"], row["moving"],
                       mono_ns=exposure.mono_ns, wall_ns=exposure.wall_ns,
                       gripper_gap_m=state.get("width"), host=timing, target_ns=self.now,
-                      terminal=terminal)
+                      terminal=terminal, wrist_rgb=row.get("wrist_rgb"))
         if not terminal:
             self.recent.append(frame)
             self.frame += 1
