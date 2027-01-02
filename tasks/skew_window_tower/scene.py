@@ -2,10 +2,11 @@
 
 import numpy as np
 import trimesh
-from gib.sdk import Camera, Scene
 from layout import GOAL, RGB, STOCK, pose, size
 from scipy.spatial.transform import Rotation
 from wood import block
+
+from gib.sdk import Camera, Scene
 
 
 def setup(label):
