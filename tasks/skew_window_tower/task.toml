@@ -7,3 +7,6 @@ time_limit_s = 900
 
 [images]
 goals = ["tower", "rear"]
+
+[submission]
+evaluation = "270102-043433-skew_window_tower-eval-codex-383a96c7efc5"
