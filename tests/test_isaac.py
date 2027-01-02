@@ -133,7 +133,8 @@ class IsaacTest(unittest.TestCase):
                         dict(initial=start, target=start),
                         "",
                     )
-                    for trial in ("serial", "partitioned"):
+                    for trial in ("serial", "partitioned", "fast"):
+                        video = trial != "fast"
                         run = root / trial
                         (run / "video").mkdir(parents=True)
                         (run / "trace").mkdir()
@@ -149,12 +150,13 @@ class IsaacTest(unittest.TestCase):
                         stop = threading.Event()
                         with (run / "frames.jsonl").open("w") as trace:
                             env = Episode(p, trace)
-                            d = Driver(env, None)
+                            d = Driver(env, None, record_video=video)
                             d.stop = stop
                             d.bridge = SimpleNamespace(publish=lambda frame: None, log=log)
                             with (
                                 d.open_runtime(stop) as d.runtime,
-                                Recorder(run, env.spec) as d.recorder,
+                                Recorder(run, env.spec, video=video) as d.recorder,
+                                patch.object(sensor, "capture", wraps=sensor.capture) as capture,
                                 patch.object(sensor, "reset_history", wraps=sensor.reset_history) as reset,
                             ):
                                 d.recorder.append(d.sample(), d.bridge.publish)
@@ -169,22 +171,28 @@ class IsaacTest(unittest.TestCase):
                                 ):
                                     d.until(124_000_000)
                                 d.until(500_000_000)
+                                self.assertEqual(capture.call_count, d.frame if video else 1)
                                 reset.assert_not_called()
                                 self.assertEqual([k for k, _ in events], ["safety.trigger", "safety.end"])
                                 d.recorder.finish("finished", 0)
                         (run / "trace/session.jsonl").write_text("\n".join(session))
-                        finalize(run, 0)
+                        finalize(run, 0, record_video=video)
                         perf = json.loads((run / "performance.json").read_text())
                         self.assertEqual(perf["protections"], 1)
                         self.assertNotIn("rollbacks", perf)
                         with (run / "video/frames.jsonl").open() as f:
                             frames = list(map(json.loads, f))
                         pts = [r["pts_us"] for r in frames]
+                        self.assertEqual(perf["samples"], len(pts))
+                        self.assertEqual(perf["rendered_frames"], len(pts) if video else 1)
+                        self.assertEqual(perf["encoded_frames"], len(pts) if video else 0)
+                        self.assertEqual((run / "video/scene.mp4").exists(), video)
                         self.assertEqual(
                             perf["committed_encode_ns"],
                             sum(
                                 h["encode_end_ns"] - h["encode_start_ns"]
                                 for h in (frame["host"] for frame in frames)
+                                if "encode_end_ns" in h
                             ),
                         )
                         rows = (run / "frames.jsonl").read_bytes()

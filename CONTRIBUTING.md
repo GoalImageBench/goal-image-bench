@@ -158,9 +158,11 @@ gib check tasks/my_task
 gib verify tasks/my_task
 ```
 
-Use `--save --replace` to replace existing PNGs. Without `--save`, preview writes only to the output directory. Look at the rebuilt images, the reference videos and the privileged records. Try at least one result that looks close but misses the goal, and explain how your scorer handles it.
+Use `--save --replace` to replace existing PNGs. Without `--save`, preview writes only to the output directory.
 
-Verification needs a reachable partial score and two full scores. For a puzzle, for example, the robot might earn partial credit for fitting one piece correctly. Even if you moved objects directly while developing the scene, please use only public robot actions in the reference solution you submit.
+`gib verify` rebuilds and checks the initial and goal images, then checks the first physical frame of each run. It still needs a GPU. By default it skips further camera rendering and video encoding while recording physics, timing, contacts and scores. To watch the actions, run `gib verify tasks/my_task --video`. This runs the references again and saves a `video/scene.mp4` under each run directory.
+
+Verification needs a reachable partial score and two full scores. For a puzzle, for example, the robot might earn partial credit for fitting one piece correctly. Inspect the rebuilt images and records. Try at least one result that looks close but misses the goal, and explain how your scorer handles it. Even if you moved objects directly while developing the scene, please use only public robot actions in the reference solution you submit.
 
 ## Model evaluation
 
@@ -189,7 +191,7 @@ git add tasks/my_task
 git commit -m "Prepare my_task for evaluation"
 ```
 
-Choose one command below. `gib eval` reuses the newest valid verification in the GPU host's `output/` that matches the task inputs, simulator, platform and evaluation settings. If none matches, it runs both reference trials. Run `gib verify` for a fresh verification or pass `--verification "$VERIFY_DIR"` to require a specific one. A mismatched explicit selection stops the run.
+Choose one command below. `gib eval` reuses the newest valid verification in the GPU host's `output/` that matches the task inputs, simulator, platform and evaluation settings. Verifications with or without reference videos qualify. If none matches, it runs both reference trials without recording them. Model evaluations always record video. Run `gib verify` for a fresh verification or pass `--verification "$VERIFY_DIR"` to require a specific one. A mismatched explicit selection stops the run.
 
 | Model | Command |
 |---|---|
@@ -247,7 +249,7 @@ git add tasks/my_task
 git commit -m "Submit my_task with its selected evaluation"
 ```
 
-`gib submit` checks the run files against `evaluation.json` and writes the ID to `[submission] evaluation` in `task.toml`. It creates `submission.json` with the selected run key, evaluated commit, model result and current reference scores. If the task changed, the command reuses a matching verification or verifies the current task. Submission never calls a model.
+`gib submit` checks the run files against `evaluation.json` and writes the ID to `[submission] evaluation` in `task.toml`. It creates `submission.json` with the selected run key, evaluated commit, model result and current reference scores. If the task changed, `gib submit` and `gib pack` reuse a matching verification or verify the current task without recording reference videos. Submission never calls a model.
 
 Push to `origin`, your fork. On GitHub choose **base repository** `GoalImageBench/goal-image-bench`, **base** `task`, and **compare** your task branch in your fork. To use the GitHub CLI, replace `YOUR_LOGIN` and `my_task` with your username and branch name. Use the [PR title and description below](#pr-description).
 

@@ -56,7 +56,7 @@ class Driver(TargetDriver):
 
 
 class Deployment(unittest.TestCase):
-    def boot(self, *, first=20_000_000, final=0, limit=900, image_ns=0):
+    def boot(self, *, first=20_000_000, final=0, limit=900, image_ns=0, video=True):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
@@ -72,7 +72,7 @@ class Deployment(unittest.TestCase):
                               evaluate=lambda row, seconds: None)
         source = SimpleNamespace(before=lambda key, tool, sent, now: first if key == 1 else now,
                                  after=lambda key, now: None, finish=lambda now: now + final)
-        driver = Driver(env, source, image_ns=image_ns)
+        driver = Driver(env, source, image_ns=image_ns, record_video=video)
         self.bridge = Bridge(root, driver, lambda kind, **event: self.events.append((kind, event)),
                              shell=True, driver=driver)
         self.bridge.run_command = lambda cmd: dict(output=cmd, exit_code=0, truncated=False)
@@ -180,13 +180,31 @@ class Deployment(unittest.TestCase):
         self.assertFalse(any(k == "observation" for k, _ in self.events))
         self.finish()
 
-    def test_deadline_precedes_equal_time_delivery(self):
-        driver = self.boot(first=96_000_000, image_ns=10_000_000, limit=.12)
-        self.assertIn("error", self.bridge.call("move_j", {"ticks": 1}))
-        self.assertTrue(driver.timed_out)
-        self.assertFalse(any(k == "observation" for k, _ in self.events))
+    def test_reference_feedback_waits_without_pixels(self):
+        from unittest.mock import Mock
+
+        driver = self.boot(first=20_000_001, image_ns=17_000_000, video=False)
+        self.assertIsNotNone(self.end.rgb)
+        driver.env.render_sample = Mock(side_effect=AssertionError("unexpected camera render"))
+        # The second motion starts at 128 ms and misses the 200 ms exposure.
+        for tick, ready in ((25, 127_000_000), (58, 260_333_334)):
+            reply = self.bridge.call("move_j", {"ticks": 19})
+            self.assertNotIn("image", reply)
+            self.assertEqual(reply["data"]["state"]["tick"], tick)
+            self.assertEqual(driver.now, ready)
         self.finish()
-        self.assertEqual(self.end.target_ns, 120_000_000)
+        self.assertIsNone(self.end.rgb)
+        self.assertFalse(list((self.bridge.root / "obs").iterdir()))
+        driver.env.render_sample.assert_not_called()
+
+    def test_deadline_precedes_equal_time_delivery(self):
+        for video in (True, False):
+            driver = self.boot(first=96_000_000, image_ns=10_000_000, limit=.12, video=video)
+            self.assertIn("error", self.bridge.call("move_j", {"ticks": 1}))
+            self.assertTrue(driver.timed_out)
+            self.assertFalse(any(k == "observation" for k, _ in self.events))
+            self.finish()
+            self.assertEqual(self.end.target_ns, 120_000_000)
 
     def test_ordinary_observe_uses_latest_available_exposure(self):
         driver = self.boot(first=125_000_000, image_ns=10_000_000)

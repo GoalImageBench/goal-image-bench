@@ -146,6 +146,12 @@ class Bridge:
             name = f"step-{step:03}.png" if step else f"look-{key}.png"
         if self.driver and initial is None and confirmed is None:
             self.driver.image(key, sample)
+            if not self.driver.record_video:
+                # Motion-only references still pay the camera and image delivery delays.
+                self.log("observation", id=key, image=None, sampled_tick=sample.tick, min_tick=end_tick,
+                         frame=sample.host["frame"], step=step, requested_ns=requested_ns,
+                         copied_ns=time.monotonic_ns(), sampled_ns=sample.mono_ns)
+                return dict(data=dict(state=sample.state))
         copied_ns = time.monotonic_ns()
         path = self.root / "obs" / name
         self.save_wrist(path.parent, name, sample)

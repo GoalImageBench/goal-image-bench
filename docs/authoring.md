@@ -80,6 +80,10 @@ Each wrist has a mandatory 50 N force limit, including during holds. On a trigge
 
 Use radians for joint angles and a list of waypoints for points. Directly setting physical states, moving objects with external forces and changing robot capabilities invalidate a reference. If a full trajectory has no convenient intermediate state, you may also implement `partial_actions()` with the same interface to demonstrate partial credit.
 
+The verifier expands both action lists before execution. Each motion still waits for the next eligible observation, including camera latency, and the final one-second settling period counts toward the deadline. Default verification skips rendering after the first physical exposure of each run. Use `gib verify tasks/my_task --video` to record every run, including any independent partial solution.
+
+You can also inspect one saved trial. Set `RUN` to its directory, for example `output/<verification-id>/reference-1`. Run `gib rescore tasks/my_task --run "$RUN"` to recompute the score or `gib replay tasks/my_task --run "$RUN"` to render a video and compare the recorded evidence.
+
 ## Progress
 
 Implement `score.py` with `score(record, goals)` returning a JSON object containing numeric `progress` in [0, 1]. Include a useful breakdown for review. Choose the stages, constraints, symmetries, tolerances and treatment of history yourself. Describe any stability interval or release criterion. Provide tests for misleading partial states or alternative valid results in the PR.

@@ -98,7 +98,7 @@ class Evaluation:
 @dataclass(frozen=True)
 class Frame:
     tick: int
-    rgb: "ndarray | None"            # None explicitly reuses the preceding RGB
+    rgb: "ndarray | None"            # None repeats the preceding RGB only when encoding video
     state: dict                      # Public robot measurements at this tick
     evaluation: Evaluation | None = None
     step: int = 0

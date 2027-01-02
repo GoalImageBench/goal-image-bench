@@ -2,6 +2,7 @@
 
 import json
 from collections import deque
+from contextlib import nullcontext
 from io import BytesIO
 from itertools import zip_longest
 
@@ -27,7 +28,7 @@ def line(stream, row):
     stream.write(json.dumps(row, separators=(",", ":"), sort_keys=True, allow_nan=False) + "\n")
 
 
-def finalize(run, wall_ns):
+def finalize(run, wall_ns, *, record_video=True):
     trace = run / "trace"
     invocation = read(trace / "invocation.json")
     write_json(
@@ -37,6 +38,9 @@ def finalize(run, wall_ns):
     legacy = {}
     counters = dict(
         protections=0,
+        samples=0,
+        rendered_frames=0,
+        encoded_frames=0,
         committed_physics_ns=0,
         committed_render_ns=0,
         committed_encode_ns=0,
@@ -90,26 +94,33 @@ def finalize(run, wall_ns):
     with (
         (video / "frames.jsonl").open() as src,
         (video / "timeline.jsonl").open("x") as out,
-        av.open(str(video / "scene.mp4")) as clip,
+        av.open(str(video / "scene.mp4")) if record_video else nullcontext() as clip,
     ):
-        packets = (p for p in clip.demux(video=0) if p.size)
+        packets = (p for p in clip.demux(video=0) if p.size) if record_video else ()
         for i, (row, packet) in enumerate(zip_longest(map(json.loads, src), packets)):
-            if (
-                row is None
-                or packet is None
-                or row["frame"] != i
-                or packet.pts is None
-                or packet.pts * packet.time_base * 10**6 != row["pts_us"]
+            if row is None or row["frame"] != i or row["pts_us"] != (row["target_ns"] + 500) // 1000:
+                raise ValueError(f"Invalid sample at frame {i}")
+            if record_video and (
+                packet is None or packet.pts is None or packet.pts * packet.time_base * 10**6 != row["pts_us"]
             ):
                 raise ValueError(f"Video timestamp mismatch at frame {i}")
+            if not record_video and (row["encoded"] or row["rendered"] != (i == 0)):
+                raise ValueError(f"Unexpected reference render at frame {i}")
             line(out, {k: row[k] for k in ("frame", "target_ns", "tick", "pts_us", "terminal")})
             h = row["host"]
+            counters["samples"] += 1
             counters["committed_physics_ns"] += sum(b - a for a, b in h["advances"])
             if "stage_end_ns" in h:
                 # For a pre-encoded frame the later encode interval only muxes the packet.
                 counters["committed_encode_ns"] += h["stage_end_ns"] - h["stage_start_ns"]
-            for key in ("render", "encode"):
-                counters[f"committed_{key}_ns"] += h[key + "_end_ns"] - h[key + "_start_ns"]
+            if row["rendered"]:
+                counters["rendered_frames"] += 1
+                counters["committed_render_ns"] += h["render_end_ns"] - h["render_start_ns"]
+            if record_video:
+                counters["encoded_frames"] += 1
+                counters["committed_encode_ns"] += h["encode_end_ns"] - h["encode_start_ns"]
+    if not counters["samples"]:
+        raise ValueError("Empty exposure timeline")
     write_json(run / "performance.json", dict(host_session_ns=wall_ns, **legacy, **counters))
 
 

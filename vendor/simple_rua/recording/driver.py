@@ -23,8 +23,9 @@ class Exposure:
 class TargetDriver:
     client_clock = True
 
-    def __init__(self, env, source, *, camera=Camera(), image_ns=0):
+    def __init__(self, env, source, *, camera=Camera(), image_ns=0, record_video=True):
         self.env, self.spec, self.source = env, env.spec, source
+        self.record_video = record_video
         self.camera, self.image_ns = camera, image_ns
         meta = self.spec.metadata
         self.clock = TargetClock(meta["physics_hz"], round(meta["time_limit_s"] * NS))
@@ -66,6 +67,9 @@ class TargetDriver:
     def render(self, exposure):
         timing = exposure.row["host"]
         timing["received_ns"] = time.monotonic_ns()
+        # A frozen motion reference needs real pixels at frame zero only.
+        if self.frame and not self.record_video:
+            return
         timing["render_start_ns"] = time.monotonic_ns()
         exposure.rgb = self.env.render_sample(exposure.row)
         timing["render_end_ns"] = time.monotonic_ns()

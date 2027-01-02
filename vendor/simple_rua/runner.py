@@ -176,8 +176,11 @@ def supervise(out, env, agent, policy, model, effort, cleanup, *, harness=None, 
     evidence = getattr(harness, "evaluation", None)
     buffered = evidence and getattr(harness, "probe_stderr", False)
     stderr = evidence.probe_file("stderr.log") if buffered else trace / "stderr.log"
+    record_video = driver is None or driver.record_video
+    if not record_video and not replay:
+        raise ValueError("Live sessions require a video recording")
     with (trace / "session.jsonl").open("x") as events, stderr.open("a" if buffered else "x") as err, \
-            Recorder(out, spec) as recorder, ThreadPoolExecutor(1) as pool, termination(stop) as signals, \
+            Recorder(out, spec, video=record_video) as recorder, ThreadPoolExecutor(1) as pool, termination(stop) as signals, \
             bridge.serve() as server, host.steady_timers(spec.fps):
         try:
             stream = driver.stream(stop, server, recorder, bridge) if driver else env.stream(stop)

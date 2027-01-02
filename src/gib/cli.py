@@ -42,6 +42,13 @@ def parser():
         p.add_argument("task", type=Path)
         if cmd == "check":
             p.add_argument("--submission", action="store_true")
+        if cmd == "verify":
+            p.add_argument(
+                "--video",
+                action="store_true",
+                help="Render and record every reference exposure. By default only task images and "
+                "the first physical frame of each run are rendered.",
+            )
         if cmd == "preview":
             p.add_argument("--save", action="store_true", help="Write images into the task folder")
             p.add_argument(
@@ -52,7 +59,12 @@ def parser():
         if cmd == "submit":
             p.add_argument("--eval", dest="evaluation", type=run_id, help="Local evaluation folder ID")
         if cmd in ("pack", "eval", "submit"):
-            p.add_argument("--verification", type=Path)
+            p.add_argument(
+                "--verification",
+                type=Path,
+                help="Require a matching verification directory. By default reuse matching evidence "
+                "or verify without reference videos. Run 'gib verify --video' for recordings.",
+            )
         if cmd == "eval":
             agents.options(p)
             mode = p.add_mutually_exclusive_group()

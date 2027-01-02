@@ -16,7 +16,7 @@ def write_line(file, data):
 
 
 class Recorder(ExitStack):
-    def __init__(self, root, spec):
+    def __init__(self, root, spec, *, video=True):
         super().__init__()
         self.root, self.spec = root, spec
         self.current = {}
@@ -24,9 +24,9 @@ class Recorder(ExitStack):
         self.count = 0
         self.origin = None
         self.source = -1
+        self.video = video
 
     def __enter__(self):
-        import av
         dest = self.root / "video"
         # Publish short fragments for the live reader without adding keyframes or a second encode.
         options = {"video_track_timescale": "1000000", "movflags": "frag_keyframe+empty_moov+default_base_moof",
@@ -34,6 +34,10 @@ class Recorder(ExitStack):
         with ExitStack() as stack:
             self.index = stack.enter_context((dest / "frames.jsonl").open("x"))
             self.reports = stack.enter_context((self.root / "trace/metrics.jsonl").open("x"))
+            if not self.video:
+                self.enter_context(stack.pop_all())
+                return self
+            import av
             self.movie = stack.enter_context(av.open(str(dest / "scene.mp4"), "w", options=options))
             h, w = self.spec.start.shape[:2]
             stream = self.movie.add_stream("libx264", rate=self.spec.fps)
@@ -112,6 +116,15 @@ class Recorder(ExitStack):
         if sample.gripper_gap_m is not None:
             meta["gap_mm"] = round(sample.gripper_gap_m * 1000, 3)
 
+        if not self.video:
+            # No video frame repeats the initial pixels. These are state samples only.
+            meta["encoded"] = False
+            if not rendered:
+                meta["source_frame"] = None
+            write_line(self.index, meta)
+            self.count += 1
+            return
+
         # Surface worker errors promptly. On sustained overload, wait instead of dropping frames.
         self._room(meta)
         if timing is not None:
@@ -141,12 +154,13 @@ class Recorder(ExitStack):
     def finish(self, status, code, *, signum=None):
         if not self.count:
             raise ValueError("No frames recorded")
-        for future in self.pending:
-            future.result()
-        for packet in self.codec.encode():
-            packet.stream = self.stream
-            self.movie.mux(packet)
-        self.movie.close()  # Publish the last fragment before result.json signals end of stream.
+        if self.video:
+            for future in self.pending:
+                future.result()
+            for packet in self.codec.encode():
+                packet.stream = self.stream
+                self.movie.mux(packet)
+            self.movie.close()  # Publish the last fragment before result.json signals end of stream.
         # Agent exit and environment outcome are independent, even on failure.
         result = dict(self.current, **(self.evaluation or {}), status=status, exit_code=code)
         if signum is not None:

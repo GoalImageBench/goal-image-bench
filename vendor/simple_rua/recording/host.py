@@ -95,6 +95,8 @@ def session_events(trace, emit):
             obs = partial(emit, call=event["id"], name=event["image"], tick=event["sampled_tick"],
                           step=event.get("step"), frame=event.get("frame"))
             obs("camera.wait", event["requested_ns"], event["copied_ns"])
+            if event["image"] is None:
+                continue
             if event.get("checked_tick", event["sampled_tick"]) != event["sampled_tick"]:
                 emit("camera.checked", event["checked_ns"], event["checked_ns"],
                      call=event["id"], tick=event["checked_tick"], pid=None)
@@ -123,8 +125,9 @@ def frame_events(frame, previous_tick, emit):
     if frame["rendered"]:
         stamps.extend([host["render_start_ns"], host["render_end_ns"]])
     stamps.extend([host["evaluate_start_ns"], host["evaluate_end_ns"], host["publish_start_ns"],
-                   frame["published_ns"], host["report_end_ns"], host["submit_ns"],
-                   host["encode_start_ns"], host["encode_end_ns"]])
+                   frame["published_ns"], host["report_end_ns"]])
+    if frame.get("encoded", True):
+        stamps.extend([host["submit_ns"], host["encode_start_ns"], host["encode_end_ns"]])
     if stamps != sorted(stamps):
         raise ValueError(f"Reversed pipeline timestamps at frame {frame['frame']}")
     if "cycles" in host:
@@ -161,8 +164,10 @@ def frame_events(frame, previous_tick, emit):
     else:
         main("evaluate", host["evaluate_start_ns"], host["evaluate_end_ns"])
     main("publish", host["publish_start_ns"], frame["published_ns"],
-         name="new" if frame["rendered"] else "reuse")
+         name="new" if frame["rendered"] else "reuse" if frame.get("encoded", True) else "state")
     main("report", frame["published_ns"], host["report_end_ns"])
+    if not frame.get("encoded", True):
+        return
     if "blocked_ns" in host:
         main("encoder.wait", host["blocked_ns"], host["blocked_ns"]+frame["encoder_wait_ns"])
     if "stage_submit_ns" in host:

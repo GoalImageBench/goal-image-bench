@@ -64,6 +64,7 @@ def run_episode(run, p, entry, *, requests=None, live=None, schema=FORMAT):
     from gib.evaluator.ledger import finalize
 
     t = p.task
+    record_video = entry["role"] != "reference" or entry.get("reference_video", True)
     if t.digest() != p.digest:
         raise ValueError("Task changed after verification")
     run.mkdir(exist_ok=True)
@@ -100,7 +101,7 @@ def run_episode(run, p, entry, *, requests=None, live=None, schema=FORMAT):
                 write_json(trace / "adapter.json", dict(version=1, harness="replay"))
             clock = StreamDecisions if schema == STREAM else Decisions
             source = clock(limit_ns=limit, frozen=requests)
-        driver = Driver(env, source)
+        driver = Driver(env, source, record_video=record_video)
         if not remote:
             write_json(run / "entry.json", dict(entry, agent=agent, model=model, effort=effort))
         started = time.monotonic_ns()
@@ -125,7 +126,7 @@ def run_episode(run, p, entry, *, requests=None, live=None, schema=FORMAT):
         if result["status"] not in ("finished", "environment_terminated"):
             raise RuntimeError(f"{result['status']}: inspect {trace}/stderr.log")
         source.save(trace, driver.now)
-    finalize(run, time.monotonic_ns() - started)
+    finalize(run, time.monotonic_ns() - started, record_video=record_video)
     report = audit(run, t.budget_ns)
     costs = read(trace / "target_costs.json")
     timing = reconstruct(read(trace / "decisions.json"), costs, report, limit)
@@ -142,7 +143,8 @@ def run_episode(run, p, entry, *, requests=None, live=None, schema=FORMAT):
     return score
 
 
-def verify(out, p, entry):
+def verify(out, p, entry, *, video=False):
+    entry = dict(entry, reference_video=video)
     actions = invoke(p.task, "reference", out)
     scores = []
     probe = out / "reference-1"
@@ -244,7 +246,7 @@ def dispatch(args, task, out, sim_id):
             if entry["task_sha256"] != p.digest:
                 raise ValueError("Task changed before verification")
             if args.cmd == "verify":
-                verify(out, p, entry)
+                verify(out, p, entry, video=args.video)
                 return
             if report is not None:
                 write_json(out / "verification.json", report)

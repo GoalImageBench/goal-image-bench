@@ -636,7 +636,7 @@ class Admission(unittest.TestCase):
         for index, change in enumerate(
             (
                 {},
-                {"task": "old_name"},
+                {"task": "old_name", "reference_video": False},
                 {"platform_sha256": "0" * 64},
                 {"task_sha256": "0" * 64},
                 {"simulator_sha256": "0" * 64},
@@ -664,16 +664,21 @@ class Admission(unittest.TestCase):
         from gib.evaluator import flow
 
         prepared = SimpleNamespace(digest=self.task.digest())
-        for cmd, cached, expected in (("eval", False, 1), ("eval", True, 0), ("verify", True, 1)):
-            out = self.run.parent / f"{cmd}-{cached}"
+        for cmd, cached, video, expected in (
+            ("eval", False, False, 1),
+            ("eval", True, False, 0),
+            ("verify", True, False, 1),
+            ("verify", True, True, 1),
+        ):
+            out = self.run.parent / f"{cmd}-{cached}-{video}"
             out.mkdir()
-            args = SimpleNamespace(cmd=cmd, git_commit=self.sha, verification=None)
+            args = SimpleNamespace(cmd=cmd, git_commit=self.sha, verification=None, video=video)
+            report = dict(self.verification, reference_video=False)
             if not cached:
-                write_json(self.run / "verification.json", dict(self.verification, time_limit_s=40))
-            else:
-                write_json(self.run / "verification.json", self.verification)
+                report["time_limit_s"] = 40
+            write_json(self.run / "verification.json", report)
             with (
-                self.subTest(cmd=cmd, cached=cached),
+                self.subTest(cmd=cmd, cached=cached, video=video),
                 patch.object(flow, "prepare", return_value=nullcontext(prepared)),
                 patch.object(flow, "verify") as verify,
                 patch.object(flow, "run_episode", side_effect=RuntimeError("model boundary")) as live,
@@ -682,11 +687,53 @@ class Admission(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "model boundary"):
                         flow.dispatch(args, self.task, out, digest())
                     if cached:
-                        self.assertEqual(read(out / "verification.json"), self.verification)
+                        self.assertEqual(read(out / "verification.json"), report)
                 else:
                     flow.dispatch(args, self.task, out, digest())
                     live.assert_not_called()
+                    self.assertEqual(verify.call_args.kwargs, {"video": video})
                 self.assertEqual(verify.call_count, expected)
+
+    def test_quick_verification_still_requires_live_video(self):
+        write_json(self.run / "verification.json", dict(self.verification, reference_video=False))
+        evaluation(self.run, self.entry)
+        (self.run / "video/scene.mp4").unlink()
+        with self.assertRaisesRegex(FileNotFoundError, "scene.mp4"):
+            evaluation(self.run, self.entry)
+
+    def test_changed_reference_is_verified_once_for_submit_and_pack(self):
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from gib.evaluator import flow
+
+        self.record_video()
+        receipt = evaluation(self.run, self.entry)
+        write_json(self.run / "evaluation.json", receipt)
+        (self.task.path / "reference.py").write_text("def actions(): yield dict(tool='gripper', width=0.04)")
+        current = identity(self.task, digest())
+        prepared = SimpleNamespace(task=self.task, digest=self.task.digest())
+
+        def trial(run, p, entry, *, requests):
+            self.assertFalse(entry["reference_video"])
+            run.mkdir()
+            if entry["probe"]:
+                write_json(run / "partial.json", self.verification["partial"])
+            return dict(progress=1)
+
+        with (
+            patch.object(flow, "prepare", return_value=nullcontext(prepared)) as prepare,
+            patch.object(flow, "run_episode", side_effect=trial) as execute,
+        ):
+            for cmd in ("submit", "pack"):
+                out = self.run.parent / cmd
+                out.mkdir()
+                args = SimpleNamespace(cmd=cmd, evaluation=self.run.name, run=self.run, verification=None)
+                flow.submit(args, load(self.task.path), out, current)
+                self.assertEqual(read(self.task.path / "submission.json")["evaluation"], receipt)
+                self.assertEqual(execute.call_count, 2)
+            prepare.assert_called_once()
 
     def test_pack_renamed_task_reuses_verification(self):
         from types import SimpleNamespace
@@ -802,7 +849,9 @@ class Admission(unittest.TestCase):
         ):
             out = self.run.parent / f"{cmd}-{warning.name}"
             out.mkdir()
-            args = SimpleNamespace(cmd=cmd, git_commit=self.sha, verification=self.run, session=session)
+            args = SimpleNamespace(
+                cmd=cmd, git_commit=self.sha, verification=self.run, session=session, video=False
+            )
             with (
                 self.subTest(cmd=cmd, warning=warning),
                 chdir(out),  # Keep MuJoCo's native warning log inside the test directory.
@@ -830,7 +879,7 @@ class Admission(unittest.TestCase):
         )
         self.commit()
         entry = identity(self.task, digest())
-        write_json(self.run / "verification.json", dict(self.verification, **entry))
+        write_json(self.run / "verification.json", dict(self.verification, **entry, reference_video=False))
         launch = self.run / "entry.json"
         write_json(launch, dict(read(launch), **entry, git_commit=self.sha))
         write_json(self.run / "goals.json", {"final": {}})
@@ -854,6 +903,9 @@ class Admission(unittest.TestCase):
         self.assertEqual(receipt["id"], self.run.name)
         self.assertEqual(receipt["run_key"], run_key(receipt))
         self.cli("pack", task, "--run", self.run)
+        packed = read(task / "submission.json")
+        self.cli("submit", task, "--eval", self.run.name)
+        self.assertEqual(read(task / "submission.json"), packed)
         with Image.open(task / REVIEW_FRAME) as frame:
             self.assertEqual(frame.size, (960, 720))
             self.assertGreater(frame.getpixel((0, 0))[2], 245)
